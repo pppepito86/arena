@@ -37,9 +37,13 @@
                         <button type="button" id="cancel-save" class="btn btn-secondary"  (click)="previousState()">
                             <fa-icon [icon]="'ban'"></fa-icon>&nbsp;<span jhiTranslate="entity.action.cancel">Cancel</span>
                         </button>
-                        <button type="submit" id="save-entity" [disabled]="editForm.form.invalid || isSaving" class="btn btn-primary">
+                        <button type="submit" id="save-entity" [disabled]="editForm.form.invalid || isSaving || isTreeLocked" class="btn btn-primary">
                             <fa-icon [icon]="'save'"></fa-icon>&nbsp;<span jhiTranslate="entity.action.save">Save</span>
                         </button>
+                        <div class="alert alert-warning py-1 px-2 small mt-2" *ngIf="childrenLoadFailed">
+                            Failed to refresh child directories/problems. Save is disabled to prevent overwriting them.
+                            <button type="button" class="btn btn-link btn-sm p-0 ml-1" (click)="loadChildren()">Retry</button>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -59,10 +63,10 @@
                         </ng-template>
                     </ngx-sortable>
                     <br/>
-                    <input placeholder="id" class="form-control" type="number" [(ngModel)]="newSubCompetitionId"/>
-                    <button class="btn btn-primary" (click)="onSubCompetitionAdd(newSubCompetitionId)">Add</button>
-                    <button class="btn btn-primary" (click)="onSubCompetitionRemove(newSubCompetitionId)">Remove</button>
-                    <button class="btn btn-primary" (click)="onSubCompetitionCreate()">Create New</button>
+                    <input placeholder="id" class="form-control" type="number" [(ngModel)]="newSubCompetitionId" [disabled]="isTreeLocked"/>
+                    <button class="btn btn-primary" (click)="onSubCompetitionAdd(newSubCompetitionId)" [disabled]="isTreeLocked">Add</button>
+                    <button class="btn btn-primary" (click)="onSubCompetitionRemove(newSubCompetitionId)" [disabled]="isTreeLocked">Remove</button>
+                    <button class="btn btn-primary" (click)="onSubCompetitionCreate()" [disabled]="isTreeLocked">Create New</button>
                     <br/>
                 </div>
                 <br/>
@@ -81,14 +85,21 @@
                         </ng-template>
                     </ngx-sortable>
                     <br/>
-                    <input class="form-control" type="number" [(ngModel)]="newSubProblemId"/>
-                    <button class="btn btn-primary" (click)="onSubProblemAdded(newSubProblemId)">Add</button>
-                    <button class="btn btn-primary" (click)="onSubProblemRemove(newSubProblemId)">Remove</button>
-                    <button class="btn btn-primary" (click)="onSubProblemCreate()">Create New</button>
+                    <input class="form-control" type="number" [(ngModel)]="newSubProblemId" [disabled]="isTreeLocked"/>
+                    <button class="btn btn-primary" (click)="onSubProblemAdded(newSubProblemId)" [disabled]="isTreeLocked">Add</button>
+                    <button class="btn btn-primary" (click)="onSubProblemRemove(newSubProblemId)" [disabled]="isTreeLocked">Remove</button>
+                    <button class="btn btn-primary" (click)="onSubProblemCreate()" [disabled]="isTreeLocked">Create New</button>
                     <br/>
                 </div>
 
             </div>
         </div>
+        <jhi-infos-import-panel
+            [competition]="competition"
+            [existingChildren]="children_competitions"
+            [ensureCompetitionSaved]="ensureCompetitionSavedForImport"
+            (importingChange)="isImportingFromInfos = $event"
+            (importCompleted)="loadChildren()"
+        ></jhi-infos-import-panel>
     </div>
 </div>

@@ -1,0 +1,224 @@
+<div class="card mt-3">
+    <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <div>
+            <strong>Import from INFOS</strong>
+            <small class="text-muted ml-2">Crawl competitions from infos.infosbg.com and import selected problems</small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" (click)="togglePanel()" [disabled]="isImporting">
+            {{ isOpen ? 'Hide' : 'Import from INFOS' }}
+        </button>
+    </div>
+
+    <div class="card-body" *ngIf="isOpen">
+        <div class="input-group input-group-sm mb-3">
+            <input
+                type="text"
+                class="form-control"
+                name="infosCustomUrl"
+                [(ngModel)]="customUrl"
+                placeholder="Optional: paste INFOS URL (e.g. https://infos.infosbg.com/contests/NOI/2026 or /home/2025-2026)"
+                [disabled]="isLoading || isImporting"
+                (keyup.enter)="loadAnnouncements()"
+            />
+            <div class="input-group-append">
+                <button type="button" class="btn btn-outline-secondary" (click)="loadAnnouncements()" [disabled]="isLoading || isImporting">
+                    {{ customUrl.trim() ? 'Load URL' : 'Refresh /home' }}
+                </button>
+            </div>
+        </div>
+
+        <div class="alert alert-danger py-2 small" *ngIf="loadError">
+            {{ loadError }}
+        </div>
+
+        <div class="text-muted small mb-2" *ngIf="isLoading">
+            Loading announcements from INFOS...
+        </div>
+
+        <div class="text-muted small mb-2" *ngIf="!isLoading && !loadError && announcements.length === 0">
+            No competition materials found on this INFOS page. Try pasting a contest URL above.
+        </div>
+
+        <div class="list-group mb-3" *ngIf="announcements.length > 0">
+            <div class="list-group-item p-2" *ngFor="let ann of announcements; let ai = index">
+                <div class="d-flex justify-content-between align-items-center" style="cursor: pointer;" (click)="toggleAnnouncement(ann)">
+                    <div>
+                        <span class="mr-1">{{ ann.expanded ? '▾' : '▸' }}</span>
+                        <strong>{{ ann.title }}</strong>
+                    </div>
+                    <div>
+                        <span class="badge badge-info" *ngIf="ann.detailsLoaded && countAnnouncementProblems(ann) > 0">
+                            {{ countAnnouncementProblems(ann) }} problems
+                        </span>
+                        <span class="badge badge-secondary" *ngIf="!ann.detailsLoaded && ann.materialsUrl">
+                            Load materials
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mt-2 pl-3" *ngIf="ann.expanded">
+                    <div class="text-muted small" *ngIf="ann.loadingDetails">
+                        Loading contest materials from INFOS...
+                    </div>
+                    <div class="alert alert-warning py-1 small mb-2" *ngIf="ann.loadError">
+                        {{ ann.loadError }}
+                    </div>
+                    <div class="text-muted small" *ngIf="!ann.loadingDetails && !ann.loadError && ann.groups.length === 0">
+                        No problem ZIP archives found for this announcement.
+                    </div>
+
+                    <div *ngIf="ann.groups.length > 0">
+                        <div class="mb-2 small">
+                            <button type="button" class="btn btn-link btn-sm p-0 mr-2" (click)="toggleAllInAnnouncement(ann, true)" [disabled]="isImporting">
+                                Select all
+                            </button>
+                            <button type="button" class="btn btn-link btn-sm p-0" (click)="toggleAllInAnnouncement(ann, false)" [disabled]="isImporting">
+                                Deselect all
+                            </button>
+                        </div>
+
+                        <div class="mb-2" *ngFor="let group of ann.groups; let gi = index">
+                            <div class="form-check">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input"
+                                    [id]="'infos-group-' + ai + '-' + gi"
+                                    [checked]="isGroupAllSelected(group)"
+                                    [disabled]="isImporting"
+                                    (change)="toggleGroup(group, $event.target.checked)"
+                                />
+                                <label class="form-check-label font-weight-bold" [for]="'infos-group-' + ai + '-' + gi">
+                                    <span *ngIf="group.roundTitle" class="text-muted font-weight-normal mr-1">[{{ group.roundTitle }}]</span>
+                                    {{ group.label ? 'Group ' + group.label : 'Problems' }} ({{ group.problems.length }})
+                                </label>
+                            </div>
+
+                            <div class="pl-4 mt-1">
+                                <div class="d-flex align-items-center mb-1" *ngFor="let prob of group.problems; let pi = index">
+                                    <div class="form-check mr-2">
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input"
+                                            [id]="'infos-prob-' + ai + '-' + gi + '-' + pi"
+                                            [(ngModel)]="prob.selected"
+                                            [name]="'infos-prob-' + ai + '-' + gi + '-' + pi"
+                                            [disabled]="isImporting"
+                                            (ngModelChange)="onProblemSelectionChanged()"
+                                        />
+                                    </div>
+                                    <input
+                                        type="text"
+                                        class="form-control form-control-sm mr-2"
+                                        style="max-width: 240px;"
+                                        [(ngModel)]="prob.editTitle"
+                                        [name]="'infos-title-' + ai + '-' + gi + '-' + pi"
+                                        [disabled]="isImporting"
+                                    />
+                                    <span class="badge badge-success" *ngIf="prob.imported">Imported</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="border-top pt-3" *ngIf="announcements.length > 0">
+            <div class="form-group mb-2" style="max-width: 420px;">
+                <label class="small font-weight-bold mb-1" for="infos-subdir-pattern">Subfolder path</label>
+                <input
+                    id="infos-subdir-pattern"
+                    type="text"
+                    class="form-control form-control-sm"
+                    name="infosSubdirPattern"
+                    [(ngModel)]="subdirPattern"
+                    placeholder="e.g. {group}/2026, 2026/{group}, {group}, or blank for here"
+                    [disabled]="isImporting"
+                    (ngModelChange)="onSubdirPatternChanged()"
+                />
+                <small class="form-text text-muted">
+                    Use <code>{{ '{group}' }}</code> for the problem's group; leave blank to import directly into this directory.
+                </small>
+            </div>
+
+            <div class="small text-muted mb-2" *ngIf="destinationPreview">
+                Destination preview: <code>{{ destinationPreview }}</code>
+            </div>
+
+            <div class="form-check mb-3">
+                <input
+                    type="checkbox"
+                    class="form-check-input"
+                    id="infos-auto-submit-authors"
+                    [(ngModel)]="autoSubmitAuthors"
+                    name="infosAutoSubmitAuthors"
+                    [disabled]="isImporting"
+                />
+                <label class="form-check-label small" for="infos-auto-submit-authors">
+                    Auto-submit author solutions after all selected problems are imported
+                </label>
+            </div>
+
+            <div class="d-flex align-items-center">
+                <button type="button" class="btn btn-primary btn-sm mr-2" (click)="startImport()" [disabled]="!canStartImport">
+                    {{ competition && competition.id === undefined ? 'Save directory & Import' : 'Import' }}
+                    ({{ selectedCount }})
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-warning btn-sm mr-2"
+                    *ngIf="!isImporting && failedRowsCount > 0"
+                    (click)="retryFailed()"
+                >
+                    Retry failed ({{ failedRowsCount }})
+                </button>
+                <small class="text-muted" *ngIf="competition && competition.id === undefined && (!competition.label || !competition.label.trim())">
+                    Enter a directory Label above before importing.
+                </small>
+            </div>
+        </div>
+
+        <div class="mt-3" *ngIf="importRows.length > 0">
+            <div class="small mb-2" *ngIf="importPhaseLabel">{{ importPhaseLabel }}</div>
+
+            <div class="alert alert-success py-2 small" *ngIf="authorsSummary">
+                Author solutions queued for <strong>{{ authorsSummary.submittedCount }}</strong> problem(s)
+                <span *ngIf="authorsSummary.skippedCount > 0">({{ authorsSummary.skippedCount }} skipped — no author solution detected)</span>.
+                <div *ngIf="authorsSummary.errors && authorsSummary.errors.length > 0" class="text-danger mt-1">
+                    Errors: {{ authorsSummary.errors.join('; ') }}
+                </div>
+            </div>
+            <div class="alert alert-danger py-2 small" *ngIf="authorsError">
+                {{ authorsError }}
+            </div>
+
+            <table class="table table-sm table-bordered small mb-0">
+                <thead>
+                    <tr>
+                        <th>Destination</th>
+                        <th>Title</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let row of importRows">
+                        <td>{{ (row.result && row.result.resolvedPath) || (row.subdirPath.length > 0 ? row.subdirPath.join(' / ') : '—') }}</td>
+                        <td>
+                            <a *ngIf="row.result && row.result.problemId" [routerLink]="['/problem', row.result.problemId, 'edit']" target="_blank">
+                                {{ row.title }}
+                            </a>
+                            <span *ngIf="!row.result || !row.result.problemId">{{ row.title }}</span>
+                        </td>
+                        <td>
+                            <span class="badge badge-secondary" *ngIf="row.status === 'pending'">Pending</span>
+                            <span class="badge badge-info" *ngIf="row.status === 'importing'">Importing...</span>
+                            <span class="badge badge-success" *ngIf="row.status === 'done'">Imported</span>
+                            <span class="badge badge-danger" *ngIf="row.status === 'error'">Failed</span>
+                            <span class="text-danger ml-2" *ngIf="row.status === 'error'">{{ row.errorMessage }}</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

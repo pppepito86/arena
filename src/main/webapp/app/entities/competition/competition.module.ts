@@ -20,6 +20,7 @@ import {
     DiscussionComponent,
     ProblemInCompetitionComponent,
     StandingsComponent,
+    InfosImportPanelComponent,
     competitionRoute,
     competitionPopupRoute
 } from './';
@@ -49,7 +50,8 @@ const ENTITY_STATES = [...competitionRoute, ...competitionPopupRoute];
         CatalogComponent,
         DiscussionComponent,
         ProblemInCompetitionComponent,
-        StandingsComponent
+        StandingsComponent,
+        InfosImportPanelComponent
     ],
     entryComponents: [CompetitionComponent, CompetitionUpdateComponent, CompetitionDeleteDialogComponent, CompetitionDeletePopupComponent],
     schemas: [CUSTOM_ELEMENTS_SCHEMA]

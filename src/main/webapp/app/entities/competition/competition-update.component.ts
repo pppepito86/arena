@@ -1,7 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { forkJoin, Observable } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 import { JhiAlertService } from 'ng-jhipster';
 
 import { ICompetition } from 'app/shared/model/competition.model';
@@ -18,13 +19,41 @@ import { CompetitionProblemService } from '../competition-problem';
 export class CompetitionUpdateComponent implements OnInit {
     competition: ICompetition;
     isSaving: boolean;
+    isImportingFromInfos = false;
+    isLoadingChildren = false;
+    childrenLoadFailed = false;
+
+    get isTreeLocked(): boolean {
+        return this.isImportingFromInfos || this.isLoadingChildren || this.childrenLoadFailed;
+    }
 
     competitions: ICompetition[];
-    children_competitions: ICompetition[];
-    children_problems: ICompetitionProblem[];
+    children_competitions: ICompetition[] = [];
+    children_problems: ICompetitionProblem[] = [];
 
     newSubCompetitionId: number;
     newSubProblemId: number;
+
+    ensureCompetitionSavedForImport = (): Promise<number> => {
+        if (this.competition.id !== undefined) {
+            return Promise.resolve(this.competition.id);
+        }
+        this.isSaving = true;
+        return this.competitionService
+            .create(this.competition)
+            .toPromise()
+            .then(
+                (res: HttpResponse<ICompetition>) => {
+                    this.competition = res.body;
+                    this.isSaving = false;
+                    return this.competition.id;
+                },
+                err => {
+                    this.isSaving = false;
+                    throw err;
+                }
+            );
+    };
 
     constructor(
         protected jhiAlertService: JhiAlertService,
@@ -55,30 +84,33 @@ export class CompetitionUpdateComponent implements OnInit {
             (res: HttpErrorResponse) => this.onError(res.message)
         );
 
-        if (this.competition.id !== undefined) {
-            this.competitionService
-                .findChildren(this.competition.id, {
+        this.loadChildren();
+    }
+
+    loadChildren() {
+        if (this.competition && this.competition.id !== undefined) {
+            this.isLoadingChildren = true;
+            this.childrenLoadFailed = false;
+            forkJoin(
+                this.competitionService.findChildren(this.competition.id, {
+                    page: 0,
+                    size: 10000
+                }),
+                this.competitionService.findProblems(this.competition.id, {
                     page: 0,
                     size: 10000
                 })
+            )
+                .pipe(finalize(() => (this.isLoadingChildren = false)))
                 .subscribe(
-                    (res: HttpResponse<ICompetition[]>) => {
-                        this.children_competitions = res.body;
-                        this.children_competitions.sort((a, b) => a.order - b.order);
+                    ([childrenRes, problemsRes]) => {
+                        this.children_competitions = (childrenRes.body || []).sort((a, b) => a.order - b.order);
+                        this.children_problems = (problemsRes.body || []).sort((a, b) => a.order - b.order);
                     },
-                    (res: HttpErrorResponse) => this.onError(res.message)
-                );
-            this.competitionService
-                .findProblems(this.competition.id, {
-                    page: 0,
-                    size: 10000
-                })
-                .subscribe(
-                    (res: HttpResponse<ICompetitionProblem[]>) => {
-                        this.children_problems = res.body;
-                        this.children_problems.sort((a, b) => a.order - b.order);
-                    },
-                    (res: HttpErrorResponse) => this.onError(res.message)
+                    (res: HttpErrorResponse) => {
+                        this.childrenLoadFailed = true;
+                        this.onError(res.message);
+                    }
                 );
         }
     }
@@ -108,12 +140,16 @@ export class CompetitionUpdateComponent implements OnInit {
     }
 
     uploadOrders() {
-        this.competitionService
-            .updateSubCompetitions(this.competition.id, this.children_competitions)
-            .subscribe(() => {}, error => this.onSaveError());
-        this.competitionService
-            .updateSubProblems(this.competition.id, this.children_problems)
-            .subscribe(() => {}, error => this.onSaveError());
+        if (this.children_competitions) {
+            this.competitionService
+                .updateSubCompetitions(this.competition.id, this.children_competitions)
+                .subscribe(() => {}, error => this.onSaveError());
+        }
+        if (this.children_problems) {
+            this.competitionService
+                .updateSubProblems(this.competition.id, this.children_problems)
+                .subscribe(() => {}, error => this.onSaveError());
+        }
     }
 
     protected onSaveSuccess() {
