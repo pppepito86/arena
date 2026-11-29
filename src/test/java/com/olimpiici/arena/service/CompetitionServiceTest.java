@@ -485,4 +485,41 @@ public class CompetitionServiceTest {
         assertThat(keyComma).isNotEqualTo(keySplit);
         assertThat(keySplit).isEqualTo(keyReordered);
     }
+
+    @Test
+    public void testFindStandings_CachesPagesAndEvictsOnScoreOrTreeChange() {
+        ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager(
+            CompetitionService.COMPETITION_SUBTREE_PROBLEMS_CACHE,
+            CompetitionService.STANDINGS_CACHE);
+        ReflectionTestUtils.setField(competitionService, "cacheManager", cacheManager);
+
+        Pageable page0 = PageRequest.of(0, 20);
+        Object[] row = new Object[] { BigInteger.valueOf(1L), "Fn", "Ln", BigDecimal.valueOf(100.0) };
+        when(competitionRepository.getRootStandings(any(ZonedDateTime.class), eq(0L), eq(20L)))
+            .thenReturn(Collections.singletonList(row));
+        when(competitionRepository.getRootStandingsSize(any(ZonedDateTime.class))).thenReturn(1);
+
+        // null weeks and >= 5200 weeks normalize to the same all-time cache entry
+        Page<UserPoints> first = competitionService.findStandingsForWeeks(1L, page0, null, null);
+        Page<UserPoints> second = competitionService.findStandingsForWeeks(1L, page0, 5200, null);
+
+        assertThat(first.getTotalElements()).isEqualTo(1);
+        assertThat(second.getContent().get(0).points).isEqualTo(100);
+        verify(competitionRepository, times(1)).getRootStandings(any(ZonedDateTime.class), eq(0L), eq(20L));
+
+        // Blank filter must not collide with unfiltered null cache entry
+        Object keyNull = CompetitionService.buildStandingsCacheKey(1L, null, CompetitionService.ALL_TIME_WEEKS_THRESHOLD, page0);
+        Object keyBlank = CompetitionService.buildStandingsCacheKey(1L, Arrays.asList("", ""), CompetitionService.ALL_TIME_WEEKS_THRESHOLD, page0);
+        assertThat(keyNull).isNotEqualTo(keyBlank);
+
+        // Evicting standings cache triggers recomputation
+        CompetitionService.evictStandingsCache(cacheManager);
+        competitionService.findStandingsForWeeks(1L, page0, null, null);
+        verify(competitionRepository, times(2)).getRootStandings(any(ZonedDateTime.class), eq(0L), eq(20L));
+
+        // Evicting competition tree cache also evicts standings cache
+        CompetitionService.evictCompetitionTreeCache(cacheManager);
+        competitionService.findStandingsForWeeks(1L, page0, null, null);
+        verify(competitionRepository, times(3)).getRootStandings(any(ZonedDateTime.class), eq(0L), eq(20L));
+    }
 }

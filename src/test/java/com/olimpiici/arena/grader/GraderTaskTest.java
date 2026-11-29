@@ -17,7 +17,11 @@ import org.mockito.MockitoAnnotations;
 import org.pesho.grader.SubmissionScore;
 import org.pesho.grader.step.StepResult;
 import org.pesho.grader.step.Verdict;
+import org.springframework.cache.Cache;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.olimpiici.arena.service.CompetitionService;
 import com.olimpiici.arena.service.SubmissionService;
 import com.olimpiici.arena.service.dto.SubmissionDTO;
 
@@ -188,5 +192,30 @@ public class GraderTaskTest {
         assertThat(submissionDTO.getVerdict()).isEqualTo("error");
         assertThat(submissionDTO.getPoints()).isEqualTo(0);
         assertThat(submissionDTO.getDetails()).isEqualTo("");
+    }
+
+    @Test
+    public void testUpdateScore_EvictsStandingsCacheOnlyWhenFinished() {
+        ConcurrentMapCacheManager cacheManager =
+            new ConcurrentMapCacheManager(CompetitionService.STANDINGS_CACHE);
+        ReflectionTestUtils.setField(graderTask, "cacheManager", cacheManager);
+        Cache cache = cacheManager.getCache(CompetitionService.STANDINGS_CACHE);
+        cache.put("key", "value");
+
+        SubmissionDTO submissionDTO = new SubmissionDTO();
+        submissionDTO.setId(1L);
+        when(submissionService.findOne(anyLong())).thenReturn(Optional.of(submissionDTO));
+
+        // Intermediate (not finished) update should NOT evict standings cache
+        SubmissionScore inProgress = new SubmissionScore();
+        inProgress.addFinalScore(50.0, false);
+        graderTask.updateScore(1L, inProgress);
+        assertThat(cache.get("key")).isNotNull();
+
+        // Finished update MUST evict standings cache
+        SubmissionScore finished = new SubmissionScore();
+        finished.addFinalScore(100.0, true);
+        graderTask.updateScore(1L, finished);
+        assertThat(cache.get("key")).isNull();
     }
 }

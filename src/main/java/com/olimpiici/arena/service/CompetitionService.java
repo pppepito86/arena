@@ -2,6 +2,7 @@ package com.olimpiici.arena.service;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.time.Period;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -63,6 +64,8 @@ public class CompetitionService {
     private final Logger log = LoggerFactory.getLogger(CompetitionService.class);
 
     public static final String COMPETITION_SUBTREE_PROBLEMS_CACHE = "competitionSubtreeProblems";
+    public static final String STANDINGS_CACHE = "standings";
+    public static final int ALL_TIME_WEEKS_THRESHOLD = 5200;
 
     @Autowired
     private CompetitionRepository competitionRepository;
@@ -283,6 +286,53 @@ public class CompetitionService {
 				.values()
 				.stream()
 				.reduce(0, IntUtil::safeSum);
+	}
+
+	/**
+	 * Cached standings entry point keyed by {@code (competitionId, filter, weeks, offset, pageSize)}.
+	 * Uses a short-TTL Ehcache region ({@link #STANDINGS_CACHE}) that is also evicted when
+	 * submission scores or competition tree structure change.
+	 */
+	public Page<UserPoints> findStandingsForWeeks(Long competitionId, Pageable pageable,
+			Integer weeks, List<String> filter) {
+		int effectiveWeeks = (weeks == null || weeks >= ALL_TIME_WEEKS_THRESHOLD) ? ALL_TIME_WEEKS_THRESHOLD : weeks;
+		Object cacheKey = buildStandingsCacheKey(competitionId, filter, effectiveWeeks, pageable);
+		Cache cache = cacheManager != null ? cacheManager.getCache(STANDINGS_CACHE) : null;
+		if (cache != null) {
+			CachedStandingsPage cached = cache.get(cacheKey, CachedStandingsPage.class);
+			if (cached != null) {
+				return new PageImpl<>(cached.content, pageable, cached.totalElements);
+			}
+		}
+
+		ZonedDateTime from = ZonedDateTime.now().minus(Period.ofWeeks(effectiveWeeks));
+		Page<UserPoints> page = findStandings(competitionId, pageable, from, filter);
+
+		if (cache != null) {
+			cache.put(cacheKey, new CachedStandingsPage(
+					Collections.unmodifiableList(new ArrayList<>(page.getContent())),
+					page.getTotalElements()));
+		}
+		return page;
+	}
+
+	static Object buildStandingsCacheKey(Long competitionId, List<String> filter,
+			int effectiveWeeks, Pageable pageable) {
+		return Arrays.asList(
+				buildSubtreeCacheKey(competitionId, filter),
+				effectiveWeeks,
+				pageable.getOffset(),
+				pageable.getPageSize());
+	}
+
+	private static final class CachedStandingsPage {
+		final List<UserPoints> content;
+		final long totalElements;
+
+		CachedStandingsPage(List<UserPoints> content, long totalElements) {
+			this.content = content;
+			this.totalElements = totalElements;
+		}
 	}
 
 	/**
@@ -595,6 +645,11 @@ public class CompetitionService {
 
 	public static void evictCompetitionTreeCache(CacheManager cacheManager) {
 		evictCacheAfterCommit(cacheManager, COMPETITION_SUBTREE_PROBLEMS_CACHE);
+		evictCacheAfterCommit(cacheManager, STANDINGS_CACHE);
+	}
+
+	public static void evictStandingsCache(CacheManager cacheManager) {
+		evictCacheAfterCommit(cacheManager, STANDINGS_CACHE);
 	}
 
 	/**

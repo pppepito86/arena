@@ -370,10 +370,9 @@ public class CompetitionResource {
             @RequestParam(value = "w", defaultValue = "5200") Integer weeks,
             @RequestParam(value = "f", required = false) List<String> filter) {
         log.debug("REST request to get standings for competition: {}, weeks = {}, filter = {}", id, weeks, filter);
-        ZonedDateTime from = ZonedDateTime.now().minus(Period.ofWeeks(weeks));
 
         if (filter != null && filter.isEmpty()) filter = null;
-        Page<UserPoints> page = competitionService.findStandings(id, pageable, from, filter);
+        Page<UserPoints> page = competitionService.findStandingsForWeeks(id, pageable, weeks, filter);
 
         String url = String.format("/api/competitions/{id}/standings", id);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(page, url);

@@ -9,12 +9,14 @@ import org.pesho.grader.step.StepResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.olimpiici.arena.config.ApplicationProperties;
 import com.olimpiici.arena.service.CompetitionProblemService;
+import com.olimpiici.arena.service.CompetitionService;
 import com.olimpiici.arena.service.SubmissionService;
 import com.olimpiici.arena.service.dto.SubmissionDTO;
 
@@ -39,6 +41,9 @@ public class GraderTask {
 
     @Autowired
     private ApplicationProperties applicationProperties;
+
+    @Autowired(required = false)
+    private CacheManager cacheManager;
 
 	@Scheduled(fixedDelay = 3000)
 	public void scheduledGradeTask() throws IOException {
@@ -147,12 +152,16 @@ public class GraderTask {
 
 			try {
 				submissionService.save(submission);
+				if (score.isFinished()) {
+					CompetitionService.evictStandingsCache(cacheManager);
+				}
 			} catch (Exception e) {
 				submission.setVerdict("error");
 				submission.setPoints(0);
 				submission.setDetails("");
 				log.error("cannot judge submission: " + submission.getId(), e);
 				submissionService.save(submission);
+				CompetitionService.evictStandingsCache(cacheManager);
 			}
 		}
 

@@ -22,6 +22,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.cache.Cache;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.olimpiici.arena.config.ApplicationProperties;
@@ -314,5 +316,18 @@ public class SubmissionServiceTest {
 
         verify(submissionRepository, never()).save(s1);
         verify(submissionRepository, never()).save(s2);
+    }
+
+    @Test
+    public void testDelete_EvictsStandingsCache() {
+        ConcurrentMapCacheManager cacheManager =
+            new ConcurrentMapCacheManager(CompetitionService.STANDINGS_CACHE);
+        ReflectionTestUtils.setField(submissionService, "cacheManager", cacheManager);
+        Cache cache = cacheManager.getCache(CompetitionService.STANDINGS_CACHE);
+        cache.put("key", "value");
+
+        submissionService.delete(123L);
+
+        assertThat(cache.get("key")).isNull();
     }
 }

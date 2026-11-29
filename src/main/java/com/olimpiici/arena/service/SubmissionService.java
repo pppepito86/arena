@@ -15,6 +15,7 @@ import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -57,6 +58,9 @@ public class SubmissionService {
     private final TagMapper tagMapper;
 	@Autowired
 	private ProblemService problemService;
+
+	@Autowired(required = false)
+	private CacheManager cacheManager;
 
 	private final String BANNED_VERDICT = "banned";
     private final static Duration DURATION_BETWEEN_SUBMITS = Duration.ofSeconds(20);
@@ -153,6 +157,7 @@ public class SubmissionService {
 		submission.setVerdict(BANNED_VERDICT);
 		submission.setPoints(0);
 		submissionRepository.save(submission);
+		CompetitionService.evictStandingsCache(cacheManager);
 		log.debug("Submission {} is banned.", submission.getId());
 		return true;
 	}
@@ -262,6 +267,7 @@ public class SubmissionService {
         	}
         }
         submissionRepository.deleteById(id);
+        CompetitionService.evictStandingsCache(cacheManager);
     }
 
 	/**

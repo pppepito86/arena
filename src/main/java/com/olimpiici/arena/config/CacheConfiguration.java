@@ -18,7 +18,11 @@ import io.github.jhipster.config.jcache.BeanClassLoaderAwareJCacheRegionFactory;
 @EnableCaching
 public class CacheConfiguration {
 
+    private static final long STANDINGS_CACHE_TTL_SECONDS = 300;
+    private static final long STANDINGS_CACHE_MAX_ENTRIES = 500;
+
     private final javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration;
+    private final javax.cache.configuration.Configuration<Object, Object> standingsCacheConfiguration;
 
     public CacheConfiguration(JHipsterProperties jHipsterProperties) {
         BeanClassLoaderAwareJCacheRegionFactory.setBeanClassLoader(this.getClass().getClassLoader());
@@ -30,6 +34,12 @@ public class CacheConfiguration {
                 ResourcePoolsBuilder.heap(ehcache.getMaxEntries()))
                 .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(Duration.ofSeconds(ehcache.getTimeToLiveSeconds())))
                 .build());
+
+        standingsCacheConfiguration = Eh107Configuration.fromEhcacheCacheConfiguration(
+            CacheConfigurationBuilder.newCacheConfigurationBuilder(Object.class, Object.class,
+                ResourcePoolsBuilder.heap(STANDINGS_CACHE_MAX_ENTRIES))
+                .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(Duration.ofSeconds(STANDINGS_CACHE_TTL_SECONDS)))
+                .build());
     }
 
     @Bean
@@ -38,6 +48,7 @@ public class CacheConfiguration {
             cm.createCache(com.olimpiici.arena.repository.UserRepository.USERS_BY_LOGIN_CACHE, jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.repository.UserRepository.USERS_BY_EMAIL_CACHE, jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.service.CompetitionService.COMPETITION_SUBTREE_PROBLEMS_CACHE, jcacheConfiguration);
+            cm.createCache(com.olimpiici.arena.service.CompetitionService.STANDINGS_CACHE, standingsCacheConfiguration);
             cm.createCache(com.olimpiici.arena.domain.User.class.getName(), jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.domain.Authority.class.getName(), jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.domain.User.class.getName() + ".authorities", jcacheConfiguration);

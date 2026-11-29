@@ -12,6 +12,7 @@ import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
@@ -35,6 +36,7 @@ import com.olimpiici.arena.domain.User;
 import com.olimpiici.arena.repository.UserRepository;
 import com.olimpiici.arena.security.AuthoritiesConstants;
 import com.olimpiici.arena.security.SecurityUtils;
+import com.olimpiici.arena.service.CompetitionService;
 import com.olimpiici.arena.service.ProblemService;
 import com.olimpiici.arena.service.SubmissionService;
 import com.olimpiici.arena.service.dto.SubmissionDTO;
@@ -59,6 +61,9 @@ public class SubmissionResource {
 
     @Autowired
     private ApplicationProperties applicationProperties;
+
+    @Autowired(required = false)
+    private CacheManager cacheManager;
 
     private final SubmissionService submissionService;
 
@@ -91,6 +96,7 @@ public class SubmissionResource {
         submissionDTO.setUploadDate(ZonedDateTime.now());
         submissionDTO.setSecurityKey(RandomUtil.generateSubmissionSecurityKey());
         SubmissionDTO result = submissionService.save(submissionDTO);
+        CompetitionService.evictStandingsCache(cacheManager);
         return ResponseEntity.created(new URI("/api/submissions/" + result.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(ENTITY_NAME, result.getId().toString()))
             .body(result);
@@ -114,6 +120,7 @@ public class SubmissionResource {
             throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
         }
         SubmissionDTO result = submissionService.save(submissionDTO);
+        CompetitionService.evictStandingsCache(cacheManager);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(ENTITY_NAME, submissionDTO.getId().toString()))
             .body(result);
