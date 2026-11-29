@@ -317,4 +317,19 @@ public class CompetitionRepositoryIntTest {
         assertThat(submissionRepository.findMaxPointsForOtherSubmissions(user2.getId(), cp1.getId(), user2Only.getId()))
             .isNull();
     }
+
+    @Test
+    public void testTreeTopologyAndUserMaxPointsQueries() {
+        List<Object[]> comps = competitionRepository.findAllIdAndParentId();
+        assertThat(comps).hasSize(1);
+        assertThat(((Number) comps.get(0)[0]).longValue()).isNotNull();
+
+        List<Object[]> cps = competitionProblemRepository.findAllIdAndCompetitionId();
+        assertThat(cps).hasSize(2);
+
+        List<Object[]> user1Max = submissionRepository.findMaxPointsPerProblemForUser(user1.getId());
+        assertThat(user1Max).hasSize(1);
+        assertThat(((Number) user1Max.get(0)[0]).longValue()).isEqualTo(cp1.getId());
+        assertThat(((Number) user1Max.get(0)[1]).intValue()).isEqualTo(50);
+    }
 }

@@ -128,6 +128,17 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
             @Param("competitionProblemId") Long competitionProblemId,
             @Param("submissionId") Long submissionId);
 
+    @Query(
+        value =
+            " select competition_problem_id, coalesce(max(points), 0)" +
+            " from submission" +
+            " where user_id = :userId" +
+            " and competition_problem_id is not null" +
+            " group by competition_problem_id",
+        nativeQuery = true
+    )
+    List<Object[]> findMaxPointsPerProblemForUser(@Param("userId") Long userId);
+
     Optional<Submission> findByTagsId(Long tagsId);
 
     @Query("select s.competitionProblem.problem.id, count(s), "

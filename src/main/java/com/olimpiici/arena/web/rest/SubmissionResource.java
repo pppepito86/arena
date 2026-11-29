@@ -97,6 +97,7 @@ public class SubmissionResource {
         submissionDTO.setSecurityKey(RandomUtil.generateSubmissionSecurityKey());
         SubmissionDTO result = submissionService.save(submissionDTO);
         CompetitionService.evictStandingsCache(cacheManager);
+        CompetitionService.evictUserCompetitionPointsCache(cacheManager, result.getUserId());
         return ResponseEntity.created(new URI("/api/submissions/" + result.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(ENTITY_NAME, result.getId().toString()))
             .body(result);
@@ -121,6 +122,7 @@ public class SubmissionResource {
         }
         SubmissionDTO result = submissionService.save(submissionDTO);
         CompetitionService.evictStandingsCache(cacheManager);
+        CompetitionService.evictUserCompetitionPointsCache(cacheManager, result.getUserId());
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(ENTITY_NAME, submissionDTO.getId().toString()))
             .body(result);

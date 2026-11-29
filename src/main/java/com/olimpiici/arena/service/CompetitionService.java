@@ -64,8 +64,12 @@ public class CompetitionService {
     private final Logger log = LoggerFactory.getLogger(CompetitionService.class);
 
     public static final String COMPETITION_SUBTREE_PROBLEMS_CACHE = "competitionSubtreeProblems";
+    public static final String COMPETITION_TREE_STRUCTURE_CACHE = "competitionTreeStructure";
     public static final String STANDINGS_CACHE = "standings";
+    public static final String USER_COMPETITION_POINTS_CACHE = "userCompetitionPoints";
     public static final int ALL_TIME_WEEKS_THRESHOLD = 5200;
+    public static final int MAX_POINTS_PER_PROBLEM = 100;
+    private static final String TREE_STRUCTURE_CACHE_KEY = "tree";
 
     @Autowired
     private CompetitionRepository competitionRepository;
@@ -625,31 +629,172 @@ public class CompetitionService {
 		if (cacheManager == null) {
 			return;
 		}
-		Runnable clear = () -> {
+		runAfterCommit(() -> {
 			Cache cache = cacheManager.getCache(cacheName);
 			if (cache != null) {
 				cache.clear();
 			}
-		};
+		});
+	}
+
+	private static void runAfterCommit(Runnable action) {
 		if (TransactionSynchronizationManager.isSynchronizationActive()) {
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
 				@Override
 				public void afterCommit() {
-					clear.run();
+					action.run();
 				}
 			});
 		} else {
-			clear.run();
+			action.run();
 		}
 	}
 
 	public static void evictCompetitionTreeCache(CacheManager cacheManager) {
 		evictCacheAfterCommit(cacheManager, COMPETITION_SUBTREE_PROBLEMS_CACHE);
+		evictCacheAfterCommit(cacheManager, COMPETITION_TREE_STRUCTURE_CACHE);
 		evictCacheAfterCommit(cacheManager, STANDINGS_CACHE);
+		evictCacheAfterCommit(cacheManager, USER_COMPETITION_POINTS_CACHE);
 	}
 
 	public static void evictStandingsCache(CacheManager cacheManager) {
 		evictCacheAfterCommit(cacheManager, STANDINGS_CACHE);
+	}
+
+	public static void evictUserCompetitionPointsCache(CacheManager cacheManager, Long userId) {
+		if (cacheManager == null) {
+			return;
+		}
+		if (userId == null) {
+			evictCacheAfterCommit(cacheManager, USER_COMPETITION_POINTS_CACHE);
+			return;
+		}
+		runAfterCommit(() -> {
+			Cache cache = cacheManager.getCache(USER_COMPETITION_POINTS_CACHE);
+			if (cache != null) {
+				cache.evict(userId);
+			}
+		});
+	}
+
+	/**
+	 * Populates {@code points} and {@code maxPoints} on each competition DTO using the
+	 * cached competition tree structure and a single covering-index query per user
+	 * (cached per userId in {@link #USER_COMPETITION_POINTS_CACHE}).
+	 */
+	public void populateCompetitionPoints(List<CompetitionDTO> competitions, Long userId) {
+		if (competitions == null || competitions.isEmpty() || userId == null) {
+			return;
+		}
+		CompetitionTreeStructure tree = getCompetitionTreeStructure();
+		Map<Long, Integer> userPointsByCompId = findUserPointsPerCompetition(userId, tree);
+		for (CompetitionDTO dto : competitions) {
+			if (dto.getId() == null) {
+				continue;
+			}
+			int maxPoints = tree.maxPointsByCompId.getOrDefault(dto.getId(), 0);
+			int userPoints = userPointsByCompId.getOrDefault(dto.getId(), 0);
+			dto.setMaxPoints(maxPoints);
+			dto.setPoints(userPoints);
+		}
+	}
+
+	private CompetitionTreeStructure getCompetitionTreeStructure() {
+		Cache cache = cacheManager != null ? cacheManager.getCache(COMPETITION_TREE_STRUCTURE_CACHE) : null;
+		if (cache != null) {
+			CompetitionTreeStructure cached = cache.get(TREE_STRUCTURE_CACHE_KEY, CompetitionTreeStructure.class);
+			if (cached != null) {
+				return cached;
+			}
+		}
+
+		Map<Long, Long> parentByCompId = new HashMap<>();
+		for (Object[] row : competitionRepository.findAllIdAndParentId()) {
+			if (row[0] == null) {
+				continue;
+			}
+			Long id = ((Number) row[0]).longValue();
+			Long parentId = row[1] != null ? ((Number) row[1]).longValue() : null;
+			parentByCompId.put(id, parentId);
+		}
+
+		Map<Long, Long> compByCpId = new HashMap<>();
+		Map<Long, Integer> maxPointsByCompId = new HashMap<>();
+		for (Object[] row : competitionProblemRepository.findAllIdAndCompetitionId()) {
+			if (row[0] == null || row[1] == null) {
+				continue;
+			}
+			Long cpId = ((Number) row[0]).longValue();
+			Long compId = ((Number) row[1]).longValue();
+			compByCpId.put(cpId, compId);
+			addPointsToAncestors(compId, MAX_POINTS_PER_PROBLEM, parentByCompId, maxPointsByCompId);
+		}
+
+		CompetitionTreeStructure tree = new CompetitionTreeStructure(
+				Collections.unmodifiableMap(parentByCompId),
+				Collections.unmodifiableMap(compByCpId),
+				Collections.unmodifiableMap(maxPointsByCompId));
+		if (cache != null) {
+			cache.put(TREE_STRUCTURE_CACHE_KEY, tree);
+		}
+		return tree;
+	}
+
+	@SuppressWarnings("unchecked")
+	private Map<Long, Integer> findUserPointsPerCompetition(Long userId, CompetitionTreeStructure tree) {
+		Cache cache = cacheManager != null ? cacheManager.getCache(USER_COMPETITION_POINTS_CACHE) : null;
+		if (cache != null) {
+			Map<Long, Integer> cached = cache.get(userId, Map.class);
+			if (cached != null) {
+				return cached;
+			}
+		}
+
+		Map<Long, Integer> pointsByCompId = new HashMap<>();
+		for (Object[] row : submissionRepository.findMaxPointsPerProblemForUser(userId)) {
+			if (row[0] == null || row[1] == null) {
+				continue;
+			}
+			int points = ((Number) row[1]).intValue();
+			if (points <= 0) {
+				continue;
+			}
+			Long cpId = ((Number) row[0]).longValue();
+			Long compId = tree.compByCpId.get(cpId);
+			if (compId != null) {
+				addPointsToAncestors(compId, points, tree.parentByCompId, pointsByCompId);
+			}
+		}
+
+		Map<Long, Integer> result = Collections.unmodifiableMap(pointsByCompId);
+		if (cache != null) {
+			cache.put(userId, result);
+		}
+		return result;
+	}
+
+	private static void addPointsToAncestors(Long startCompId, int points,
+			Map<Long, Long> parentByCompId, Map<Long, Integer> accumulator) {
+		Set<Long> visited = new HashSet<>();
+		Long curr = startCompId;
+		while (curr != null && visited.add(curr)) {
+			accumulator.merge(curr, points, Integer::sum);
+			curr = parentByCompId.get(curr);
+		}
+	}
+
+	private static final class CompetitionTreeStructure {
+		final Map<Long, Long> parentByCompId;
+		final Map<Long, Long> compByCpId;
+		final Map<Long, Integer> maxPointsByCompId;
+
+		CompetitionTreeStructure(Map<Long, Long> parentByCompId,
+				Map<Long, Long> compByCpId,
+				Map<Long, Integer> maxPointsByCompId) {
+			this.parentByCompId = parentByCompId;
+			this.compByCpId = compByCpId;
+			this.maxPointsByCompId = maxPointsByCompId;
+		}
 	}
 
 	/**

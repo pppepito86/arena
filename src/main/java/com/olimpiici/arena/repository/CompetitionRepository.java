@@ -39,6 +39,12 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 	List<Competition> findByParentIn(Collection<Competition> parent);
 
 	/**
+	 * Returns lightweight [id, parent_id] pairs for all competitions in the tree.
+	 */
+	@Query(value = "select id, parent_id from competition", nativeQuery = true)
+	List<Object[]> findAllIdAndParentId();
+
+	/**
 	 * Calculates the overall user standings (rankings) across the entire platform
 	 * for a time window starting at {@code timeSince}.
 	 * Uses single-pass conditional aggregation over the covering index

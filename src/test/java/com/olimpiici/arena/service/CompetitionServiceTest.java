@@ -522,4 +522,78 @@ public class CompetitionServiceTest {
         competitionService.findStandingsForWeeks(1L, page0, null, null);
         verify(competitionRepository, times(3)).getRootStandings(any(ZonedDateTime.class), eq(0L), eq(20L));
     }
+
+    @Test
+    public void testPopulateCompetitionPoints_RollsUpTreeCachesPerUserAndEvictsSelectively() {
+        ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager(
+            CompetitionService.COMPETITION_SUBTREE_PROBLEMS_CACHE,
+            CompetitionService.COMPETITION_TREE_STRUCTURE_CACHE,
+            CompetitionService.STANDINGS_CACHE,
+            CompetitionService.USER_COMPETITION_POINTS_CACHE);
+        ReflectionTestUtils.setField(competitionService, "cacheManager", cacheManager);
+
+        // Tree: LTI (10) -> GroupA (20) -> 2019A (30) [cp1, cp2]
+        //               -> GroupB (21) -> 2019B (31) [cp3]
+        //       Empty (40) -> no problems
+        when(competitionRepository.findAllIdAndParentId()).thenReturn(Arrays.asList(
+            new Object[] { BigInteger.valueOf(10L), null },
+            new Object[] { BigInteger.valueOf(20L), BigInteger.valueOf(10L) },
+            new Object[] { BigInteger.valueOf(21L), BigInteger.valueOf(10L) },
+            new Object[] { BigInteger.valueOf(30L), BigInteger.valueOf(20L) },
+            new Object[] { BigInteger.valueOf(31L), BigInteger.valueOf(21L) },
+            new Object[] { BigInteger.valueOf(40L), null }
+        ));
+        when(competitionProblemRepository.findAllIdAndCompetitionId()).thenReturn(Arrays.asList(
+            new Object[] { BigInteger.valueOf(101L), BigInteger.valueOf(30L) },
+            new Object[] { BigInteger.valueOf(102L), BigInteger.valueOf(30L) },
+            new Object[] { BigInteger.valueOf(103L), BigInteger.valueOf(31L) }
+        ));
+        when(submissionRepository.findMaxPointsPerProblemForUser(7L)).thenReturn(Arrays.asList(
+            new Object[] { BigInteger.valueOf(101L), 100 },
+            new Object[] { BigInteger.valueOf(102L), 100 },
+            new Object[] { BigInteger.valueOf(103L), 50 }
+        ));
+        when(submissionRepository.findMaxPointsPerProblemForUser(8L)).thenReturn(Collections.emptyList());
+
+        CompetitionDTO lti = new CompetitionDTO(); lti.setId(10L);
+        CompetitionDTO groupA = new CompetitionDTO(); groupA.setId(20L);
+        CompetitionDTO year2019A = new CompetitionDTO(); year2019A.setId(30L);
+        CompetitionDTO year2019B = new CompetitionDTO(); year2019B.setId(31L);
+        CompetitionDTO empty = new CompetitionDTO(); empty.setId(40L);
+        List<CompetitionDTO> dtos = Arrays.asList(lti, groupA, year2019A, year2019B, empty);
+
+        competitionService.populateCompetitionPoints(dtos, 7L);
+
+        assertThat(year2019A.getPoints()).isEqualTo(200);
+        assertThat(year2019A.getMaxPoints()).isEqualTo(200);
+        assertThat(groupA.getPoints()).isEqualTo(200);
+        assertThat(groupA.getMaxPoints()).isEqualTo(200);
+        assertThat(year2019B.getPoints()).isEqualTo(50);
+        assertThat(year2019B.getMaxPoints()).isEqualTo(100);
+        assertThat(lti.getPoints()).isEqualTo(250);
+        assertThat(lti.getMaxPoints()).isEqualTo(300);
+        assertThat(empty.getPoints()).isEqualTo(0);
+        assertThat(empty.getMaxPoints()).isEqualTo(0);
+
+        // Second call hits both tree & user caches
+        competitionService.populateCompetitionPoints(dtos, 7L);
+        verify(competitionRepository, times(1)).findAllIdAndParentId();
+        verify(submissionRepository, times(1)).findMaxPointsPerProblemForUser(7L);
+
+        // Populate user 8, then evict ONLY user 7
+        competitionService.populateCompetitionPoints(Collections.singletonList(lti), 8L);
+        CompetitionService.evictUserCompetitionPointsCache(cacheManager, 7L);
+
+        competitionService.populateCompetitionPoints(Collections.singletonList(lti), 7L);
+        competitionService.populateCompetitionPoints(Collections.singletonList(lti), 8L);
+        verify(submissionRepository, times(2)).findMaxPointsPerProblemForUser(7L);
+        verify(submissionRepository, times(1)).findMaxPointsPerProblemForUser(8L);
+        verify(competitionRepository, times(1)).findAllIdAndParentId();
+
+        // Tree mutation clears both tree structure and all user progress caches
+        CompetitionService.evictCompetitionTreeCache(cacheManager);
+        competitionService.populateCompetitionPoints(Collections.singletonList(lti), 8L);
+        verify(competitionRepository, times(2)).findAllIdAndParentId();
+        verify(submissionRepository, times(2)).findMaxPointsPerProblemForUser(8L);
+    }
 }

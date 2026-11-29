@@ -158,6 +158,8 @@ public class SubmissionService {
 		submission.setPoints(0);
 		submissionRepository.save(submission);
 		CompetitionService.evictStandingsCache(cacheManager);
+		Long bannedUserId = submission.getUser() != null ? submission.getUser().getId() : null;
+		CompetitionService.evictUserCompetitionPointsCache(cacheManager, bannedUserId);
 		log.debug("Submission {} is banned.", submission.getId());
 		return true;
 	}
@@ -268,6 +270,7 @@ public class SubmissionService {
         }
         submissionRepository.deleteById(id);
         CompetitionService.evictStandingsCache(cacheManager);
+        CompetitionService.evictUserCompetitionPointsCache(cacheManager, null);
     }
 
 	/**

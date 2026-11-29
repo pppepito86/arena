@@ -167,8 +167,8 @@ public class GraderTask {
 
 			try {
 				submissionService.save(submission);
-				if (score.isFinished() && shouldEvictStandingsCache(submission, previousPoints, points)) {
-					CompetitionService.evictStandingsCache(cacheManager);
+				if (score.isFinished()) {
+					evictCachesIfScoreChanged(submission, previousPoints, points);
 				}
 			} catch (Exception e) {
 				submission.setVerdict("error");
@@ -176,28 +176,33 @@ public class GraderTask {
 				submission.setDetails("");
 				log.error("cannot judge submission: " + submission.getId(), e);
 				submissionService.save(submission);
-				if (shouldEvictStandingsCache(submission, previousPoints, 0)) {
-					CompetitionService.evictStandingsCache(cacheManager);
-				}
+				evictCachesIfScoreChanged(submission, previousPoints, 0);
 			}
 		}
 
 	}
 
-	private boolean shouldEvictStandingsCache(SubmissionDTO submission, Integer previousPoints, int newPoints) {
-		Long userId = submission.getUserId();
-		if (userId != null && (userId == UserService.AUTHOR_ID || userId == UserService.PESHO_ORGOV_ID)) {
-			return false;
+	private void evictCachesIfScoreChanged(SubmissionDTO submission, Integer previousPoints, int newPoints) {
+		if (!hasUserBestScoreChanged(submission, previousPoints, newPoints)) {
+			return;
 		}
+		Long userId = submission.getUserId();
+		CompetitionService.evictUserCompetitionPointsCache(cacheManager, userId);
+		if (userId == null || (userId != UserService.AUTHOR_ID && userId != UserService.PESHO_ORGOV_ID)) {
+			CompetitionService.evictStandingsCache(cacheManager);
+		}
+	}
+
+	private boolean hasUserBestScoreChanged(SubmissionDTO submission, Integer previousPoints, int newPoints) {
 		if (previousPoints != null) {
-			// Rejudge: standings can change only if the submission's score changed.
+			// Rejudge: standings/progress can change only if the submission's score changed.
 			return previousPoints.intValue() != newPoints;
 		}
 		if (newPoints <= 0) {
 			return false;
 		}
 		int otherMax = submissionService.findMaxPointsForOtherSubmissions(
-				userId, submission.getCompetitionProblemId(), submission.getId());
+				submission.getUserId(), submission.getCompetitionProblemId(), submission.getId());
 		return newPoints > otherMax;
 	}
 

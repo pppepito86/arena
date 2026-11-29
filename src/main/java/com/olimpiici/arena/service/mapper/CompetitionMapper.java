@@ -12,6 +12,8 @@ import org.mapstruct.*;
 public interface CompetitionMapper extends EntityMapper<CompetitionDTO, Competition> {
 
     @Mapping(source = "parent.id", target = "parentId")
+    @Mapping(target = "points", ignore = true)
+    @Mapping(target = "maxPoints", ignore = true)
     CompetitionDTO toDto(Competition competition);
 
     @Mapping(source = "parentId", target = "parent")

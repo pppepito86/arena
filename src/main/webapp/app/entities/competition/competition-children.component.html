@@ -9,9 +9,10 @@
             </thead>
             <tbody>
             <tr *ngFor="let competition of competitions ;trackBy: trackId">
-                <td>
+                <td [ngStyle]="{backgroundColor: getCompetitionColor(competition)}"
+                    [title]="competition.maxPoints ? competition.points + ' / ' + competition.maxPoints : ''">
                     <a [routerLink]="['/catalog', competition.id]" [attr.data-testid]="'competition-link-' + competition.label">
-                        {{competition.label}}
+                        <span *ngIf="isCompetitionSolved(competition)">✓</span> {{competition.label}}
                     </a>
                 </td>
                 <td>
@@ -19,8 +20,10 @@
                      <a *ngFor="let child of grandChildrenCompetitions[competition.id]"
                          [routerLink]="['/catalog', child.id]"
                          [attr.data-testid]="'competition-link-' + child.label"
-                         style="margin-right:1em">
-                         {{child.label}}</a>
+                         class="competition-chip"
+                         [ngStyle]="{backgroundColor: getCompetitionColor(child)}"
+                         [title]="child.maxPoints ? child.points + ' / ' + child.maxPoints : ''">
+                         <span *ngIf="isCompetitionSolved(child)">✓</span> {{child.label}}</a>
                  </div>
                  <div *ngIf="grandChildrenProblems[competition.id]">
                      <a *ngFor="let problem of grandChildrenProblems[competition.id]"

@@ -154,6 +154,18 @@ export class CompetitionChildrenComponent implements OnInit, OnDestroy {
         return item.id;
     }
 
+    getCompetitionColor(competition: ICompetition): string {
+        if (!competition || !competition.maxPoints || competition.maxPoints <= 0 || !competition.points) {
+            return 'transparent';
+        }
+        const ratio = Math.min(1, competition.points / competition.maxPoints);
+        return ratio > 0.7 ? this.getPointsColor(ratio) : 'transparent';
+    }
+
+    isCompetitionSolved(competition: ICompetition): boolean {
+        return !!(competition && competition.maxPoints && competition.maxPoints > 0 && competition.points >= competition.maxPoints);
+    }
+
     registerChangeInCompetitions() {
         this.eventSubscriber = this.eventManager.subscribe('competitionListModification', response => this.loadAll());
     }

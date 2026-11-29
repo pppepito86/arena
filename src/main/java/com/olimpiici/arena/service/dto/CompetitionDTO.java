@@ -18,6 +18,10 @@ public class CompetitionDTO implements Serializable {
 
     private Long parentId;
 
+    private Integer points;
+
+    private Integer maxPoints;
+
     public Long getId() {
         return id;
     }
@@ -58,7 +62,23 @@ public class CompetitionDTO implements Serializable {
         this.parentId = competitionId;
     }
 
-    
+    public Integer getPoints() {
+        return points;
+    }
+
+    public void setPoints(Integer points) {
+        this.points = points;
+    }
+
+    public Integer getMaxPoints() {
+        return maxPoints;
+    }
+
+    public void setMaxPoints(Integer maxPoints) {
+        this.maxPoints = maxPoints;
+    }
+
+
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -74,12 +94,12 @@ public class CompetitionDTO implements Serializable {
         return Objects.equals(getId(), competitionDTO.getId());
     }
 
-    
+
     public int hashCode() {
         return Objects.hashCode(getId());
     }
 
-    
+
     public String toString() {
         return "CompetitionDTO{" +
             "id=" + getId() +

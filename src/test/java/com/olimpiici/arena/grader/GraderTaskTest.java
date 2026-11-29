@@ -223,10 +223,14 @@ public class GraderTaskTest {
 
     @Test
     public void testUpdateScore_EvictsOnlyOnImprovementOrScoreChangingRejudge() {
-        ConcurrentMapCacheManager cacheManager =
-            new ConcurrentMapCacheManager(CompetitionService.STANDINGS_CACHE);
+        ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager(
+            CompetitionService.STANDINGS_CACHE,
+            CompetitionService.USER_COMPETITION_POINTS_CACHE);
         ReflectionTestUtils.setField(graderTask, "cacheManager", cacheManager);
         Cache cache = cacheManager.getCache(CompetitionService.STANDINGS_CACHE);
+        Cache userCache = cacheManager.getCache(CompetitionService.USER_COMPETITION_POINTS_CACHE);
+        userCache.put(42L, "user42-progress");
+        userCache.put(99L, "user99-progress");
 
         // 1. Fresh 0-point submission: skips DB query and does NOT evict
         SubmissionDTO zeroSub = new SubmissionDTO();
@@ -239,6 +243,7 @@ public class GraderTaskTest {
         zeroScore.addFinalScore(0.0, true);
         graderTask.updateScore(10L, zeroScore);
         assertThat(cache.get("k")).isNotNull();
+        assertThat(userCache.get(42L)).isNotNull();
         verify(submissionService, never()).findMaxPointsForOtherSubmissions(42L, 5L, 10L);
 
         // 2. Fresh non-improving submission (60 <= 80): does NOT evict
@@ -252,8 +257,9 @@ public class GraderTaskTest {
         score60.addFinalScore(60.0, true);
         graderTask.updateScore(11L, score60);
         assertThat(cache.get("k")).isNotNull();
+        assertThat(userCache.get(42L)).isNotNull();
 
-        // 3. Fresh improving submission (100 > 80): EVICTS
+        // 3. Fresh improving submission (100 > 80): EVICTS standings + user 42 only (not user 99)
         SubmissionDTO improving = new SubmissionDTO();
         improving.setId(12L);
         improving.setUserId(42L);
@@ -264,6 +270,8 @@ public class GraderTaskTest {
         score100.addFinalScore(100.0, true);
         graderTask.updateScore(12L, score100);
         assertThat(cache.get("k")).isNull();
+        assertThat(userCache.get(42L)).isNull();
+        assertThat(userCache.get(99L)).isNotNull();
 
         // 4. Excluded author user (4) with 100 pts: does NOT evict
         SubmissionDTO authorSub = new SubmissionDTO();

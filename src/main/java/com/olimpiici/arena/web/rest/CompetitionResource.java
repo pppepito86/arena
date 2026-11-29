@@ -197,6 +197,11 @@ public class CompetitionResource {
     		@PathVariable Long id, Pageable pageable) {
         log.debug("REST request to get Competition children : {}", id);
         Page<CompetitionDTO> page = competitionService.findChildren(id, pageable);
+        if (SecurityUtils.isAuthenticated()) {
+            SecurityUtils.getCurrentUserLogin()
+                .flatMap(userRepository::findOneByLogin)
+                .ifPresent(user -> competitionService.populateCompetitionPoints(page.getContent(), user.getId()));
+        }
         String url = String.format("/api/competitions/%d/children", id);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(page, url);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
