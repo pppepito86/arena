@@ -447,4 +447,18 @@ public class SubmissionService {
 		submissionRepository.save(submission);
 	}
 
+	/**
+	 * Returns the maximum points achieved by a user on a competition problem
+	 * across all submissions other than {@code submissionId} (or 0 if none).
+	 */
+	@Transactional(readOnly = true)
+	public int findMaxPointsForOtherSubmissions(Long userId, Long competitionProblemId, Long submissionId) {
+		if (userId == null || competitionProblemId == null || submissionId == null) {
+			return 0;
+		}
+		Integer max = submissionRepository.findMaxPointsForOtherSubmissions(
+				userId, competitionProblemId, submissionId);
+		return max != null ? max : 0;
+	}
+
 }

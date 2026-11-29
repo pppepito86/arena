@@ -299,4 +299,22 @@ public class CompetitionRepositoryIntTest {
         assertThat(competitionRepository.getRootUserPoints(past, 4L)).isEmpty();
         assertThat(competitionRepository.getRootUserPoints(past, 2032L)).isEmpty();
     }
+
+    @Test
+    public void testFindMaxPointsForOtherSubmissions() {
+        List<Submission> user1Subs = submissionRepository.findByCompetitionProblemAndUser(cp1, user1);
+        Submission sub20 = user1Subs.stream().filter(s -> Integer.valueOf(20).equals(s.getPoints())).findFirst().get();
+        Submission sub50 = user1Subs.stream().filter(s -> Integer.valueOf(50).equals(s.getPoints())).findFirst().get();
+
+        // Excluding the 50-pt submission leaves max 20; excluding the 20-pt submission leaves max 50
+        assertThat(submissionRepository.findMaxPointsForOtherSubmissions(user1.getId(), cp1.getId(), sub50.getId()))
+            .isEqualTo(20);
+        assertThat(submissionRepository.findMaxPointsForOtherSubmissions(user1.getId(), cp1.getId(), sub20.getId()))
+            .isEqualTo(50);
+
+        // User 2 only has one submission on cp1 -> excluding it returns null
+        Submission user2Only = submissionRepository.findByCompetitionProblemAndUser(cp1, user2).get(0);
+        assertThat(submissionRepository.findMaxPointsForOtherSubmissions(user2.getId(), cp1.getId(), user2Only.getId()))
+            .isNull();
+    }
 }

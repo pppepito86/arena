@@ -3,6 +3,7 @@ package com.olimpiici.arena.grader;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.olimpiici.arena.service.CompetitionService;
 import com.olimpiici.arena.service.SubmissionService;
+import com.olimpiici.arena.service.UserService;
 import com.olimpiici.arena.service.dto.SubmissionDTO;
 
 public class GraderTaskTest {
@@ -217,5 +219,80 @@ public class GraderTaskTest {
         finished.addFinalScore(100.0, true);
         graderTask.updateScore(1L, finished);
         assertThat(cache.get("key")).isNull();
+    }
+
+    @Test
+    public void testUpdateScore_EvictsOnlyOnImprovementOrScoreChangingRejudge() {
+        ConcurrentMapCacheManager cacheManager =
+            new ConcurrentMapCacheManager(CompetitionService.STANDINGS_CACHE);
+        ReflectionTestUtils.setField(graderTask, "cacheManager", cacheManager);
+        Cache cache = cacheManager.getCache(CompetitionService.STANDINGS_CACHE);
+
+        // 1. Fresh 0-point submission: skips DB query and does NOT evict
+        SubmissionDTO zeroSub = new SubmissionDTO();
+        zeroSub.setId(10L);
+        zeroSub.setUserId(42L);
+        zeroSub.setCompetitionProblemId(5L);
+        when(submissionService.findOne(10L)).thenReturn(Optional.of(zeroSub));
+        cache.put("k", "v");
+        SubmissionScore zeroScore = new SubmissionScore();
+        zeroScore.addFinalScore(0.0, true);
+        graderTask.updateScore(10L, zeroScore);
+        assertThat(cache.get("k")).isNotNull();
+        verify(submissionService, never()).findMaxPointsForOtherSubmissions(42L, 5L, 10L);
+
+        // 2. Fresh non-improving submission (60 <= 80): does NOT evict
+        SubmissionDTO nonImproving = new SubmissionDTO();
+        nonImproving.setId(11L);
+        nonImproving.setUserId(42L);
+        nonImproving.setCompetitionProblemId(5L);
+        when(submissionService.findOne(11L)).thenReturn(Optional.of(nonImproving));
+        when(submissionService.findMaxPointsForOtherSubmissions(42L, 5L, 11L)).thenReturn(80);
+        SubmissionScore score60 = new SubmissionScore();
+        score60.addFinalScore(60.0, true);
+        graderTask.updateScore(11L, score60);
+        assertThat(cache.get("k")).isNotNull();
+
+        // 3. Fresh improving submission (100 > 80): EVICTS
+        SubmissionDTO improving = new SubmissionDTO();
+        improving.setId(12L);
+        improving.setUserId(42L);
+        improving.setCompetitionProblemId(5L);
+        when(submissionService.findOne(12L)).thenReturn(Optional.of(improving));
+        when(submissionService.findMaxPointsForOtherSubmissions(42L, 5L, 12L)).thenReturn(80);
+        SubmissionScore score100 = new SubmissionScore();
+        score100.addFinalScore(100.0, true);
+        graderTask.updateScore(12L, score100);
+        assertThat(cache.get("k")).isNull();
+
+        // 4. Excluded author user (4) with 100 pts: does NOT evict
+        SubmissionDTO authorSub = new SubmissionDTO();
+        authorSub.setId(13L);
+        authorSub.setUserId((long) UserService.AUTHOR_ID);
+        authorSub.setCompetitionProblemId(5L);
+        when(submissionService.findOne(13L)).thenReturn(Optional.of(authorSub));
+        cache.put("k", "v");
+        graderTask.updateScore(13L, score100);
+        assertThat(cache.get("k")).isNotNull();
+
+        // 5. Rejudge with unchanged score (100 -> 100): does NOT evict
+        SubmissionDTO rejudgeSame = new SubmissionDTO();
+        rejudgeSame.setId(14L);
+        rejudgeSame.setUserId(42L);
+        rejudgeSame.setCompetitionProblemId(5L);
+        rejudgeSame.setPoints(100);
+        when(submissionService.findOne(14L)).thenReturn(Optional.of(rejudgeSame));
+        graderTask.updateScore(14L, score100);
+        assertThat(cache.get("k")).isNotNull();
+
+        // 6. Rejudge with lowered score (100 -> 60): EVICTS
+        SubmissionDTO rejudgeDrop = new SubmissionDTO();
+        rejudgeDrop.setId(15L);
+        rejudgeDrop.setUserId(42L);
+        rejudgeDrop.setCompetitionProblemId(5L);
+        rejudgeDrop.setPoints(100);
+        when(submissionService.findOne(15L)).thenReturn(Optional.of(rejudgeDrop));
+        graderTask.updateScore(15L, score60);
+        assertThat(cache.get("k")).isNull();
     }
 }

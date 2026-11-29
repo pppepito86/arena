@@ -114,6 +114,20 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
 
     List<Submission> findByVerdict(String verdict);
 
+    @Query(
+        value =
+            " select max(points)" +
+            " from submission" +
+            " where user_id = :userId" +
+            " and competition_problem_id = :competitionProblemId" +
+            " and id != :submissionId",
+        nativeQuery = true
+    )
+    Integer findMaxPointsForOtherSubmissions(
+            @Param("userId") Long userId,
+            @Param("competitionProblemId") Long competitionProblemId,
+            @Param("submissionId") Long submissionId);
+
     Optional<Submission> findByTagsId(Long tagsId);
 
     @Query("select s.competitionProblem.problem.id, count(s), "

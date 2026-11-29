@@ -2,7 +2,9 @@ package com.olimpiici.arena.grader;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.pesho.grader.SubmissionScore;
 import org.pesho.grader.step.StepResult;
@@ -18,6 +20,7 @@ import com.olimpiici.arena.config.ApplicationProperties;
 import com.olimpiici.arena.service.CompetitionProblemService;
 import com.olimpiici.arena.service.CompetitionService;
 import com.olimpiici.arena.service.SubmissionService;
+import com.olimpiici.arena.service.UserService;
 import com.olimpiici.arena.service.dto.SubmissionDTO;
 
 import io.jsonwebtoken.io.IOException;
@@ -29,6 +32,7 @@ public class GraderTask {
 
 
 	private ObjectMapper mapper = new ObjectMapper();
+	private final Map<Long, Optional<Integer>> initialPointsBeforeGrade = new ConcurrentHashMap<>();
 
 	@Autowired
     private SubmissionService submissionService;
@@ -69,10 +73,12 @@ public class GraderTask {
 	private void grade(SubmissionDTO submission) {
 		log.debug("grading submission with id: " + submission.getId());
 
+		long submissionId = submission.getId();
+		initialPointsBeforeGrade.put(submissionId, Optional.ofNullable(submission.getPoints()));
+
 		submission.setVerdict("judging");
 		submissionService.save(submission);
 
-		long submissionId = submission.getId();
 		long problemId = competitionProblemService.findOne(submission.getCompetitionProblemId()).get().getProblemId();
 
 		SubmissionScore score = new SubmissionScore();
@@ -83,7 +89,11 @@ public class GraderTask {
 			log.error("scoring failed for submission: " + submissionId, e);
 			score.addFinalScore(0, true);
 		} finally {
-			updateScore(submissionId, score);
+			try {
+				updateScore(submissionId, score);
+			} finally {
+				initialPointsBeforeGrade.remove(submissionId);
+			}
 		}
 	}
 
@@ -144,6 +154,11 @@ public class GraderTask {
 			if (!maybeSubmission.isPresent()) return;
 
 			SubmissionDTO submission = maybeSubmission.get();
+			Optional<Integer> trackedInitial = initialPointsBeforeGrade.get(submissionId);
+			Integer previousPoints = trackedInitial != null
+					? trackedInitial.orElse(null)
+					: submission.getPoints();
+
 			submission.setDetails(details);
 			submission.setPoints(points);
 			if (score.isFinished()) submission.setVerdict(verdict);
@@ -152,7 +167,7 @@ public class GraderTask {
 
 			try {
 				submissionService.save(submission);
-				if (score.isFinished()) {
+				if (score.isFinished() && shouldEvictStandingsCache(submission, previousPoints, points)) {
 					CompetitionService.evictStandingsCache(cacheManager);
 				}
 			} catch (Exception e) {
@@ -161,10 +176,29 @@ public class GraderTask {
 				submission.setDetails("");
 				log.error("cannot judge submission: " + submission.getId(), e);
 				submissionService.save(submission);
-				CompetitionService.evictStandingsCache(cacheManager);
+				if (shouldEvictStandingsCache(submission, previousPoints, 0)) {
+					CompetitionService.evictStandingsCache(cacheManager);
+				}
 			}
 		}
 
+	}
+
+	private boolean shouldEvictStandingsCache(SubmissionDTO submission, Integer previousPoints, int newPoints) {
+		Long userId = submission.getUserId();
+		if (userId != null && (userId == UserService.AUTHOR_ID || userId == UserService.PESHO_ORGOV_ID)) {
+			return false;
+		}
+		if (previousPoints != null) {
+			// Rejudge: standings can change only if the submission's score changed.
+			return previousPoints.intValue() != newPoints;
+		}
+		if (newPoints <= 0) {
+			return false;
+		}
+		int otherMax = submissionService.findMaxPointsForOtherSubmissions(
+				userId, submission.getCompetitionProblemId(), submission.getId());
+		return newPoints > otherMax;
 	}
 
 }
