@@ -332,4 +332,157 @@ public class CompetitionRepositoryIntTest {
         assertThat(((Number) user1Max.get(0)[0]).longValue()).isEqualTo(cp1.getId());
         assertThat(((Number) user1Max.get(0)[1]).intValue()).isEqualTo(50);
     }
+
+    private void createSubmissionWithTime(User user, CompetitionProblem cp, Integer points, Integer timeInMillis, ZonedDateTime date) {
+        Submission s = new Submission();
+        s.setUser(user);
+        s.setCompetitionProblem(cp);
+        s.setPoints(points);
+        s.setTimeInMillis(timeInMillis);
+        s.setUploadDate(date);
+        submissionRepository.saveAndFlush(s);
+    }
+
+    @Test
+    public void testGetProblemStandings_OrdersByPointsDescThenSpeedAscAndUsesBestScoreTime() {
+        // Fresh problem cp3 to test speed ordering in isolation
+        Competition competition = competitionRepository.findAll().get(0);
+        Problem p3 = new Problem();
+        p3.setTitle("Problem 3");
+        problemRepository.saveAndFlush(p3);
+        CompetitionProblem cp3 = new CompetitionProblem();
+        cp3.setCompetition(competition);
+        cp3.setProblem(p3);
+        competitionProblemRepository.saveAndFlush(cp3);
+
+        insertUser(10L, "fast100", "Fast", "Hundred");
+        insertUser(11L, "slow100", "Slow", "Hundred");
+        insertUser(12L, "zeroMs100", "Zero", "Ms");
+        insertUser(13L, "nullTime100", "Null", "Time");
+        insertUser(14L, "mid50", "Mid", "Fifty");
+        insertUser(15L, "nullPts", "Null", "Pts");
+
+        User u10 = userRepository.findById(10L).get();
+        User u11 = userRepository.findById(11L).get();
+        User u12 = userRepository.findById(12L).get();
+        User u13 = userRepository.findById(13L).get();
+        User u14 = userRepository.findById(14L).get();
+        User u15 = userRepository.findById(15L).get();
+        User u4 = userRepository.findById(4L).get();
+        User u2032 = userRepository.findById(2032L).get();
+
+        // u10: fast low-score submission (20 pts, 5 ms) should NOT count as speed for their 100-pt score!
+        // Best 100-pt submissions: 200 ms and 120 ms -> speed should be 120 ms.
+        createSubmissionWithTime(u10, cp3, 20, 5, now);
+        createSubmissionWithTime(u10, cp3, 100, 200, now);
+        createSubmissionWithTime(u10, cp3, 100, 120, now);
+
+        // u11: 100 pts at 250 ms (slower than u10)
+        createSubmissionWithTime(u11, cp3, 100, 250, now);
+
+        // u12: 100 pts at 0 ms (fastest!)
+        createSubmissionWithTime(u12, cp3, 100, 0, now);
+
+        // u13: 100 pts with NULL time (should come AFTER all timed 100-pt users)
+        createSubmissionWithTime(u13, cp3, 100, null, now);
+
+        // u14: 50 pts with 10 ms (lower points -> after all 100-pt users despite fast time)
+        createSubmissionWithTime(u14, cp3, 50, 10, now);
+
+        // u15: NULL points and 0 points -> excluded from standings
+        createSubmissionWithTime(u15, cp3, null, null, now);
+        createSubmissionWithTime(u15, cp3, 0, 0, now);
+
+        // Excluded users on cp3
+        createSubmissionWithTime(u4, cp3, 100, 1, now);
+        createSubmissionWithTime(u2032, cp3, 100, 1, now);
+
+        // Submission on cp1 should not affect cp3 standings
+        createSubmissionWithTime(u14, cp1, 100, 1, now);
+
+        assertThat(competitionRepository.getProblemStandingsSize(cp3.getId())).isEqualTo(5);
+
+        List<Object[]> standings = competitionRepository.getProblemStandings(cp3.getId(), 0, 10);
+        assertThat(standings).hasSize(5);
+
+        // Expected order: u12 (100, 0), u10 (100, 120), u11 (100, 250), u13 (100, null), u14 (50, 10)
+        assertThat(((Number) standings.get(0)[0]).longValue()).isEqualTo(12L);
+        assertThat(((Number) standings.get(0)[3]).intValue()).isEqualTo(100);
+        assertThat(((Number) standings.get(0)[4]).intValue()).isEqualTo(0);
+
+        assertThat(((Number) standings.get(1)[0]).longValue()).isEqualTo(10L);
+        assertThat(((Number) standings.get(1)[3]).intValue()).isEqualTo(100);
+        assertThat(((Number) standings.get(1)[4]).intValue()).isEqualTo(120);
+
+        assertThat(((Number) standings.get(2)[0]).longValue()).isEqualTo(11L);
+        assertThat(((Number) standings.get(2)[3]).intValue()).isEqualTo(100);
+        assertThat(((Number) standings.get(2)[4]).intValue()).isEqualTo(250);
+
+        assertThat(((Number) standings.get(3)[0]).longValue()).isEqualTo(13L);
+        assertThat(((Number) standings.get(3)[3]).intValue()).isEqualTo(100);
+        assertThat(standings.get(3)[4]).isNull();
+
+        assertThat(((Number) standings.get(4)[0]).longValue()).isEqualTo(14L);
+        assertThat(((Number) standings.get(4)[3]).intValue()).isEqualTo(50);
+        assertThat(((Number) standings.get(4)[4]).intValue()).isEqualTo(10);
+
+        // Pagination
+        List<Object[]> page2 = competitionRepository.getProblemStandings(cp3.getId(), 1, 2);
+        assertThat(page2).hasSize(2);
+        assertThat(((Number) page2.get(0)[0]).longValue()).isEqualTo(10L);
+        assertThat(((Number) page2.get(1)[0]).longValue()).isEqualTo(11L);
+
+        // Single user query
+        List<Object[]> u10Row = competitionRepository.getProblemUserPoints(cp3.getId(), 10L);
+        assertThat(u10Row).hasSize(1);
+        assertThat(((Number) u10Row.get(0)[3]).intValue()).isEqualTo(100);
+        assertThat(((Number) u10Row.get(0)[4]).intValue()).isEqualTo(120);
+
+        // Excluded, zero-point, & non-submitted users return empty
+        assertThat(competitionRepository.getProblemUserPoints(cp3.getId(), 4L)).isEmpty();
+        assertThat(competitionRepository.getProblemUserPoints(cp3.getId(), 2032L)).isEmpty();
+        assertThat(competitionRepository.getProblemUserPoints(cp3.getId(), 15L)).isEmpty();
+        assertThat(competitionRepository.getProblemUserPoints(cp3.getId(), user1.getId())).isEmpty();
+    }
+
+    @Test
+    public void testGetProblemStandings_OrdersLegacyNegativeTimeAfterPositiveAndIgnoresZeroPoints() {
+        Competition competition = competitionRepository.findAll().get(0);
+        Problem p4 = new Problem();
+        p4.setTitle("Problem 4");
+        problemRepository.saveAndFlush(p4);
+        CompetitionProblem cp4 = new CompetitionProblem();
+        cp4.setCompetition(competition);
+        cp4.setProblem(p4);
+        competitionProblemRepository.saveAndFlush(cp4);
+
+        insertUser(20L, "partialPos", "Pos", "Partial");
+        insertUser(21L, "partialNeg", "Neg", "Partial");
+        insertUser(22L, "zeroCe", "Zero", "Ce");
+
+        User u20 = userRepository.findById(20L).get();
+        User u21 = userRepository.findById(21L).get();
+        User u22 = userRepository.findById(22L).get();
+
+        // u20: 50 pts finished in 800 ms (non-TL) + legacy -300 ms TL -> prefers non-TL 800 ms
+        createSubmissionWithTime(u20, cp4, 50, 800, now);
+        createSubmissionWithTime(u20, cp4, 50, -300, now);
+
+        // u21: 50 pts with only legacy -500 ms and -1000 ms TL -> best is -500 ms, sorted AFTER u20's 800 ms
+        createSubmissionWithTime(u21, cp4, 50, -500, now);
+        createSubmissionWithTime(u21, cp4, 50, -1000, now);
+
+        // u22: 0 pts (e.g. CE / WA) -> excluded from standings
+        createSubmissionWithTime(u22, cp4, 0, 0, now);
+
+        List<Object[]> standings = competitionRepository.getProblemStandings(cp4.getId(), 0, 10);
+        assertThat(standings).hasSize(2);
+
+        // Expected: u20 (50, 800), u21 (50, -500)
+        assertThat(((Number) standings.get(0)[0]).longValue()).isEqualTo(20L);
+        assertThat(((Number) standings.get(0)[4]).intValue()).isEqualTo(800);
+
+        assertThat(((Number) standings.get(1)[0]).longValue()).isEqualTo(21L);
+        assertThat(((Number) standings.get(1)[4]).intValue()).isEqualTo(-500);
+    }
 }

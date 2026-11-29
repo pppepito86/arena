@@ -10,6 +10,7 @@ export * from './competition-path.component';
 export * from './catalog.component';
 export * from './discussion.component';
 export * from './problem-in-competition.component';
+export * from './problem-standings.component';
 export * from './standings.component';
 export * from './infos-import.service';
 export * from './infos-import-panel.component';

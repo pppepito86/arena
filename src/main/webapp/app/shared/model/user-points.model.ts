@@ -4,6 +4,7 @@ export interface IUserPoints {
     userId?: any;
     user?: IUser;
     points?: number;
+    timeInMillis?: number;
     perProblemJson?: string;
     perProblem?: any;
     firstName?: string;

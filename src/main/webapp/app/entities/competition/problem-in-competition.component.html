@@ -1,25 +1,37 @@
 <div class="row justify-content-center">
     <div class="col-8">
         <div *ngIf="problem">
-            <h2 id="page-heading">
+            <h2 id="page-heading" class="clearfix">
                 {{problem.title}}
 
-                <div *ngIf="currentAccount !== null">
-                    <button class="btn btn-primary float-right jh-create-entity create-competition" data-testid="view-submissions" [routerLink]="['submissions']">
-                        <fa-icon icon="file"></fa-icon>
-                        <span jhiTranslate="arenaApp.competition.submissions">
-                            Submissions
-                        </span>
-                    </button>
-                
-                    <a class="btn btn-primary float-right" style="margin-right: 0.5em;"
-                        href="api/public/problems/{{problem.id}}/zip?download=true" target="_blank">
-                        <fa-icon icon="download"></fa-icon>
-                        <span jhiTranslate="arenaApp.problem.downloadZip">
-                            Download ZIP
-                        </span>
-                    </a>
-                </div>
+                <button *ngIf="currentAccount !== null"
+                        class="btn btn-primary float-right mb-1 jh-create-entity create-competition"
+                        data-testid="view-submissions"
+                        [routerLink]="['submissions']">
+                    <fa-icon icon="file"></fa-icon>
+                    <span jhiTranslate="arenaApp.competition.submissions">
+                        Submissions
+                    </span>
+                </button>
+
+                <a *ngIf="currentAccount !== null"
+                   class="btn btn-primary float-right mb-1" style="margin-right: 0.5em;"
+                   href="api/public/problems/{{problem.id}}/zip?download=true" target="_blank">
+                    <fa-icon icon="download"></fa-icon>
+                    <span jhiTranslate="arenaApp.problem.downloadZip">
+                        Download ZIP
+                    </span>
+                </a>
+
+                <button class="btn btn-primary float-right mb-1"
+                        [style.margin-right]="currentAccount !== null ? '0.5em' : '0'"
+                        data-testid="view-problem-standings"
+                        [routerLink]="['standings']">
+                    <fa-icon icon="medal"></fa-icon>
+                    <span jhiTranslate="arenaApp.standings.title">
+                        Standings
+                    </span>
+                </button>
 
                 <!-- <a class="btn btn-primary float-right" style="margin-right: 0.5em;"
                     [routerLink]="['discussion']">

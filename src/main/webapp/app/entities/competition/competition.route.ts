@@ -15,6 +15,7 @@ import { ICompetition } from 'app/shared/model/competition.model';
 import { CompetitionChildrenComponent } from './competition-children.component';
 import { CatalogComponent } from './catalog.component';
 import { ProblemInCompetitionComponent } from './problem-in-competition.component';
+import { ProblemStandingsComponent } from './problem-standings.component';
 import { StandingsComponent } from './standings.component';
 import { SubmissionComponent } from '../submission';
 import { DiscussionComponent } from './discussion.component';
@@ -105,6 +106,15 @@ export const competitionRoute: Routes = [
             defaultSort: 'id,desc',
             pageTitle: 'arenaApp.submission.home.title',
             forProblem: true
+        },
+        canActivate: [UserRouteAccessService]
+    },
+    {
+        path: 'catalog/:id/problem/:compProb/standings',
+        component: ProblemStandingsComponent,
+        data: {
+            authorities: [],
+            pageTitle: 'arenaApp.standings.title'
         },
         canActivate: [UserRouteAccessService]
     },

@@ -265,4 +265,56 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 			nativeQuery = true
 		)
 	List<Object[]> getSimpleUserPointsPerProblem(@Param("compProblemIds") List<Long> compProblemIds, @Param("userId") Long userId);
+
+	String problemStandingsPrefix =
+			" select best.user_id, u.first_name, u.last_name, best.max_points,"
+			+ "      coalesce("
+			+ "          min(case when s.time_in_millis >= 0 then s.time_in_millis end),"
+			+ "          max(case when s.time_in_millis < 0 then s.time_in_millis end)"
+			+ "      ) as best_time"
+			+ " from ("
+			+ "     select user_id, max(points) as max_points"
+			+ "     from submission"
+			+ "     where competition_problem_id = :compProbId"
+			+ "       and points > 0"
+			+ "       and user_id != 4 and user_id != 2032";
+
+	String problemStandingsSuffix =
+			"     group by user_id"
+			+ " ) as best"
+			+ " join jhi_user u on u.id = best.user_id"
+			+ " left join submission s"
+			+ "   on s.competition_problem_id = :compProbId"
+			+ "  and s.user_id = best.user_id"
+			+ "  and s.points = best.max_points"
+			+ " group by best.user_id, u.first_name, u.last_name, best.max_points";
+
+	/** Standings for a single problem, ordered by max points desc then fastest max-score time (ms) asc. */
+	@Query(
+		value = "select * from (" + problemStandingsPrefix + problemStandingsSuffix + ") as ranked"
+			+ " order by ranked.max_points desc,"
+			+ "          case when ranked.best_time is null then 2 when ranked.best_time < 0 then 1 else 0 end asc,"
+			+ "          abs(ranked.best_time) asc, ranked.user_id asc"
+			+ " limit :pageOffset, :pageSize ;",
+		nativeQuery = true
+	)
+	List<Object[]> getProblemStandings(
+			@Param("compProbId") Long compProbId,
+			@Param("pageOffset") long pageOffset,
+			@Param("pageSize") long pageSize);
+
+	/** Number of unique non-excluded users with positive points on a single problem. */
+	@Query(
+		value = "select count(distinct user_id) from submission"
+			+ " where competition_problem_id = :compProbId and points > 0 and user_id != 4 and user_id != 2032 ;",
+		nativeQuery = true
+	)
+	Integer getProblemStandingsSize(@Param("compProbId") Long compProbId);
+
+	/** Single user's max points and fastest max-score time (ms) for a single problem. */
+	@Query(
+		value = problemStandingsPrefix + " and user_id = :userId" + problemStandingsSuffix + " ;",
+		nativeQuery = true
+	)
+	List<Object[]> getProblemUserPoints(@Param("compProbId") Long compProbId, @Param("userId") Long userId);
 }

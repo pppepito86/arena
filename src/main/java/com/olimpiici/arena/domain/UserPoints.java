@@ -6,6 +6,7 @@ public class UserPoints implements Comparable<UserPoints> {
 	public String lastName;
 	public Integer points;
 	public String perProblemJson;
+	public Integer timeInMillis;
 
 	public UserPoints(Long userId, String firstName, String lastName, Integer points) {
 		super();
@@ -13,6 +14,11 @@ public class UserPoints implements Comparable<UserPoints> {
 		this.firstName = firstName;
 		this.lastName = lastName;
 		this.points = points;
+	}
+
+	public UserPoints(Long userId, String firstName, String lastName, Integer points, Integer timeInMillis) {
+		this(userId, firstName, lastName, points);
+		this.timeInMillis = timeInMillis;
 	}
 
 	public void setUser(String firstName, String lastName) {

@@ -596,4 +596,44 @@ public class CompetitionServiceTest {
         verify(competitionRepository, times(2)).findAllIdAndParentId();
         verify(submissionRepository, times(2)).findMaxPointsPerProblemForUser(8L);
     }
+
+    @Test
+    public void testFindProblemStandings() {
+        Pageable pageable = PageRequest.of(0, 20);
+        List<Object[]> raw = Arrays.asList(
+            new Object[] { BigInteger.valueOf(10L), "Alice", "Fast", 100, 42 },
+            new Object[] { BigInteger.valueOf(11L), "Bob", "Untimed", 100, null }
+        );
+        when(competitionRepository.getProblemStandings(55L, 0L, 20L)).thenReturn(raw);
+        when(competitionRepository.getProblemStandingsSize(55L)).thenReturn(2);
+
+        Page<UserPoints> page = competitionService.findProblemStandings(55L, pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).hasSize(2);
+        assertThat(page.getContent().get(0).userId).isEqualTo(10L);
+        assertThat(page.getContent().get(0).firstName).isEqualTo("Alice");
+        assertThat(page.getContent().get(0).points).isEqualTo(100);
+        assertThat(page.getContent().get(0).timeInMillis).isEqualTo(42);
+        assertThat(page.getContent().get(1).userId).isEqualTo(11L);
+        assertThat(page.getContent().get(1).points).isEqualTo(100);
+        assertThat(page.getContent().get(1).timeInMillis).isNull();
+    }
+
+    @Test
+    public void testFindProblemPointsForUser() {
+        Object[] row = new Object[] { BigInteger.valueOf(10L), "Alice", "Fast", 100, 42 };
+        when(competitionRepository.getProblemUserPoints(55L, 10L))
+            .thenReturn(Collections.singletonList(row));
+        when(competitionRepository.getProblemUserPoints(55L, 99L))
+            .thenReturn(Collections.emptyList());
+
+        UserPoints found = competitionService.findProblemPointsForUser(55L, 10L);
+        assertThat(found).isNotNull();
+        assertThat(found.userId).isEqualTo(10L);
+        assertThat(found.points).isEqualTo(100);
+        assertThat(found.timeInMillis).isEqualTo(42);
+
+        assertThat(competitionService.findProblemPointsForUser(55L, 99L)).isNull();
+    }
 }

@@ -19,6 +19,7 @@ import {
     CatalogComponent,
     DiscussionComponent,
     ProblemInCompetitionComponent,
+    ProblemStandingsComponent,
     StandingsComponent,
     InfosImportPanelComponent,
     competitionRoute,
@@ -50,6 +51,7 @@ const ENTITY_STATES = [...competitionRoute, ...competitionPopupRoute];
         CatalogComponent,
         DiscussionComponent,
         ProblemInCompetitionComponent,
+        ProblemStandingsComponent,
         StandingsComponent,
         InfosImportPanelComponent
     ],

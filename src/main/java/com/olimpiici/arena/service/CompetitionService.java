@@ -388,6 +388,38 @@ public class CompetitionService {
 		return new PageImpl<>(standings, pageable, size);
 	}
 
+	/** Standings for a single problem ordered by points desc, then fastest time (ms) asc. */
+	@Transactional(readOnly = true)
+	public Page<UserPoints> findProblemStandings(Long compProbId, Pageable pageable) {
+		log.debug("Calculating standings for competition problem {}", compProbId);
+		List<Object[]> rawStandings = competitionRepository.getProblemStandings(
+				compProbId, pageable.getOffset(), pageable.getPageSize());
+		Integer size = competitionRepository.getProblemStandingsSize(compProbId);
+		int total = size != null ? size : 0;
+
+		List<UserPoints> standings = rawStandings.stream()
+				.map(this::parseRawProblemStandingsRow)
+				.collect(Collectors.toList());
+		return new PageImpl<>(standings, pageable, total);
+	}
+
+	/** Best points and fastest time (ms) for a user on a problem, or {@code null} if none. */
+	@Transactional(readOnly = true)
+	public UserPoints findProblemPointsForUser(Long compProbId, Long userId) {
+		List<Object[]> raw = competitionRepository.getProblemUserPoints(compProbId, userId);
+		return raw.isEmpty() ? null : parseRawProblemStandingsRow(raw.get(0));
+	}
+
+	private UserPoints parseRawProblemStandingsRow(Object[] row) {
+		Long userId = ((Number) row[0]).longValue();
+		String firstName = convertToString(row[1]);
+		String lastName = convertToString(row[2]);
+		Integer points = row[3] != null ? ((Number) row[3]).intValue() : 0;
+		Integer timeInMillis = row[4] != null ? ((Number) row[4]).intValue() : null;
+
+		return new UserPoints(userId, firstName, lastName, points, timeInMillis);
+	}
+
 	/**
 	 * Gets the points for a specific user within a competition subtree.
 	 */

@@ -369,6 +369,34 @@ public class CompetitionResource {
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
 
+    @GetMapping("/competitions/{id}/problem/{compProb}/standings")
+    @Timed
+    public ResponseEntity<List<UserPoints>> getProblemStandings(
+            @PathVariable Long id,
+            @PathVariable Long compProb,
+            Pageable pageable) {
+        log.debug("REST request to get standings for competition problem: {}", compProb);
+        Page<UserPoints> page = competitionService.findProblemStandings(compProb, pageable);
+        String url = String.format("/api/competitions/%d/problem/%d/standings", id, compProb);
+        HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(page, url);
+        return ResponseEntity.ok().headers(headers).body(page.getContent());
+    }
+
+    @GetMapping("/competitions/{id}/problem/{compProb}/mypoints")
+    @Timed
+    public ResponseEntity<UserPoints> getProblemStandingsForCurrentUser(
+            @PathVariable Long id,
+            @PathVariable Long compProb) {
+        if (!SecurityUtils.isAuthenticated()) {
+            return ResponseEntity.noContent().build();
+        }
+        return SecurityUtils.getCurrentUserLogin()
+                .flatMap(userRepository::findOneByLogin)
+                .map(user -> competitionService.findProblemPointsForUser(compProb, user.getId()))
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/competitions/{id}/standings")
     @Timed
     public ResponseEntity<List<UserPoints>> getStandings(@PathVariable Long id, Pageable pageable,

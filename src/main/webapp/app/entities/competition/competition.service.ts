@@ -96,6 +96,17 @@ export class CompetitionService {
         return this.http.get<IUserPoints>(url, { params: options, observe: 'response' });
     }
 
+    getProblemStandings(competitionId: number, competitionProblemId: number, req?: any): Observable<HttpResponse<IUserPoints[]>> {
+        const options = createRequestOption(req);
+        const url = `${this.resourceUrl}/${competitionId}/problem/${competitionProblemId}/standings`;
+        return this.http.get<IUserPoints[]>(url, { params: options, observe: 'response' });
+    }
+
+    getProblemMyPoints(competitionId: number, competitionProblemId: number): Observable<HttpResponse<IUserPoints>> {
+        const url = `${this.resourceUrl}/${competitionId}/problem/${competitionProblemId}/mypoints`;
+        return this.http.get<IUserPoints>(url, { observe: 'response' });
+    }
+
     getTopic(competitionProblemId: number): Observable<HttpResponse<ITopic>> {
         const url = `${this.competitionProblems}/${competitionProblemId}/topic`;
         return this.http.get<ITopic>(url, { observe: 'response' });

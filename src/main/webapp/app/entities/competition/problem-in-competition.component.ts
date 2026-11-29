@@ -22,7 +22,7 @@ import { getPointsColor } from 'app/shared/util/points-color';
 })
 export class ProblemInCompetitionComponent implements OnInit {
     problem: IProblem;
-    currentAccount: any;
+    currentAccount: any = null;
     competitionId: number;
     competitionProblemId: number;
     isSubmitting: boolean;
