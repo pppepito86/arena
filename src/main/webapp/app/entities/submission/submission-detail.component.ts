@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { ISubmission } from 'app/shared/model/submission.model';
+import { launchConfetti } from 'app/shared/util/confetti';
 import { SubmissionService } from './submission.service';
 import { CompetitionProblemService } from '../competition-problem';
 import { ICompetitionProblem } from '../../shared/model/competition-problem.model';
@@ -15,10 +16,13 @@ import { TagService } from '../tag';
     selector: 'jhi-submission-detail',
     templateUrl: './submission-detail.component.html'
 })
-export class SubmissionDetailComponent implements OnInit {
+export class SubmissionDetailComponent implements OnInit, OnDestroy {
     submission: ISubmission;
     refreshIntervalMs = 2000;
     refreshInterval: any;
+    confettiFired = false;
+    destroyed = false;
+    cancelConfetti?: () => void;
     submissionId: number;
     competitionProblem: ICompetitionProblem;
     securityKey: string;
@@ -49,6 +53,9 @@ export class SubmissionDetailComponent implements OnInit {
 
         this.submissionService.find(this.submissionId, this.securityKey).subscribe(
             res => {
+                if (this.destroyed) {
+                    return;
+                }
                 this.submission = res.body;
 
                 if (res.body.details) {
@@ -60,7 +67,10 @@ export class SubmissionDetailComponent implements OnInit {
 
                 if (!this.isJudged(this.submission)) {
                     this.refreshInterval = setInterval(() => {
-                        this.submissionService.find(this.submissionId).subscribe(refreshRes => {
+                        this.submissionService.find(this.submissionId, this.securityKey).subscribe(refreshRes => {
+                            if (this.destroyed) {
+                                return;
+                            }
                             this.submission = refreshRes.body;
                             if (refreshRes.body.details) {
                                 this.submissionDetails = JSON.parse(refreshRes.body.details);
@@ -68,6 +78,11 @@ export class SubmissionDetailComponent implements OnInit {
                             this.parseTestDetails();
                             if (this.isJudged(this.submission)) {
                                 clearInterval(this.refreshInterval);
+                                this.refreshInterval = null;
+                                if (this.submission.points === 100 && !this.confettiFired) {
+                                    this.confettiFired = true;
+                                    this.cancelConfetti = launchConfetti();
+                                }
                             }
                         });
                     }, this.refreshIntervalMs);
@@ -92,6 +107,18 @@ export class SubmissionDetailComponent implements OnInit {
                 (res: HttpResponse<ITag[]>) => (this.tags = res.body),
                 error => this.jhiAlertService.error(error.message, null, null)
             );
+    }
+
+    ngOnDestroy() {
+        this.destroyed = true;
+        if (this.refreshInterval) {
+            clearInterval(this.refreshInterval);
+            this.refreshInterval = null;
+        }
+        if (this.cancelConfetti) {
+            this.cancelConfetti();
+            this.cancelConfetti = null;
+        }
     }
 
     downloadZip() {
