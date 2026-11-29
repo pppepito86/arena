@@ -290,9 +290,7 @@ public class CompetitionService {
 		int size;
 		if (competitionId == 1 && filter == null) {
 			// For the root competition with no filters compute standing directly without
-			// sending SQL filters for the problems. This makes the computation around 3x faster
-			// (600ms vs 200ms) and having a separate branch is worth it since this is the most
-			// commonly requested standings.
+			// sending SQL filters for the problems. This is the most commonly requested standings.
 			rawStandings = competitionRepository
 					.getRootStandings(from, pageable.getOffset(), pageable.getPageSize());
 			size = competitionRepository.getRootStandingsSize(from);
@@ -301,6 +299,10 @@ public class CompetitionService {
 			List<Long> problems = findAllProblemsInSubTree(competition, filter).stream()
 					.map(cp -> cp.getId())
 					.collect(Collectors.toList());
+
+			if (problems.isEmpty()) {
+				return new PageImpl<>(Collections.emptyList(), pageable, 0);
+			}
 
 			if (problems.size() <= MAX_PROBLEM_COLUMNS) {
 				rawStandings = competitionRepository
@@ -325,6 +327,15 @@ public class CompetitionService {
 	 * Gets the points for a specific user within a competition subtree.
 	 */
 	public UserPoints findPointsForUser(Long competitionId, Long userId, ZonedDateTime from, List<String> filter) {
+		if (competitionId == 1 && filter == null) {
+			List<Object[]> raw = competitionRepository.getRootUserPoints(from, userId);
+			if (raw.isEmpty()) {
+				User user = userRepository.findById(userId).get();
+				return new UserPoints(userId, user.getFirstName(), user.getLastName(), /*points=*/ 0);
+			}
+			return parseRawStandingsRow(raw.get(0));
+		}
+
 		Competition competition = competitionRepository.getOne(competitionId);
 		List<Long> problems = findAllProblemsInSubTree(competition, filter).stream()
 				.map(cp -> cp.getId())

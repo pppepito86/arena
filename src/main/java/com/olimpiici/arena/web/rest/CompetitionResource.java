@@ -9,7 +9,9 @@ import java.security.Principal;
 import java.time.Period;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -238,10 +240,13 @@ public class CompetitionResource {
         		.get();
 
         Page<CompetitionProblemDTO> page = competitionService.findProblems(id, pageable);
+        List<Long> compProblemIds = page.getContent().stream()
+                .map(CompetitionProblemDTO::getId)
+                .collect(Collectors.toList());
+        Map<Long, Integer> pointsByCpId =
+                competitionService.findSimplePointsForUserPerProblem(compProblemIds, user.getId());
         for (CompetitionProblemDTO dto : page.getContent()) {
-
-        	Integer points = competitionService.findPointsForCompetitionProblem(user, dto.getId());
-        	dto.setPoints(points);
+            dto.setPoints(pointsByCpId.getOrDefault(dto.getId(), 0));
         }
         String url = String.format("/api/competitions/%d/problems", id);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(page, url);
@@ -383,7 +388,6 @@ public class CompetitionResource {
 
     	User user = userRepository.findOneByLogin(SecurityUtils.getCurrentUserLogin().get()).get();
     	ZonedDateTime from = ZonedDateTime.now().minus(Period.ofWeeks(weeks));
-
 
         if (filter != null && filter.isEmpty()) filter = null;
         return competitionService.findPointsForUser(id, user.getId(), from, filter);

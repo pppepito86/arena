@@ -288,4 +288,15 @@ public class CompetitionRepositoryIntTest {
         assertRow(perProbUser.get(0), 7L, "Wait", "Ing", 0.0);
         assertThat(perProbUser.get(0)[4].toString()).contains("\"" + cp1.getId() + "\":0");
     }
+
+    @Test
+    public void testRootUserPoints_CalculatesDeltaAndFiltersExclusions() {
+        List<Object[]> rootWindowed = competitionRepository.getRootUserPoints(past, user1.getId());
+        assertThat(rootWindowed).hasSize(1);
+        assertRow(rootWindowed.get(0), 1L, "Fn1", "Ln1", 30.0);
+
+        // Excluded users return empty
+        assertThat(competitionRepository.getRootUserPoints(past, 4L)).isEmpty();
+        assertThat(competitionRepository.getRootUserPoints(past, 2032L)).isEmpty();
+    }
 }

@@ -39,10 +39,10 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 	List<Competition> findByParentIn(Collection<Competition> parent);
 
 	/**
-	 * Calculates the overall user standings (rankings) across the entire platform.
-	 * It calculates the total points for each user by taking their current maximum
-	 * score per problem and subtracting the maximum score they had before 'timeSince'.
-	 * This effectively shows who has been most active/successful in the recent period.
+	 * Calculates the overall user standings (rankings) across the entire platform
+	 * for a time window starting at {@code timeSince}.
+	 * Uses single-pass conditional aggregation over the covering index
+	 * {@code idx_submission_user_cp_date_pts}.
 	 *
 	 * @param timeSince The starting point in time for calculating point deltas.
 	 * @param pageOffset Pagination offset.
@@ -51,30 +51,22 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 	 */
 	@Query(
 		value =
-			" select user_points_all.user_id, "
+			" select per_problem.user_id, "
 			+ "     jhi_user.first_name,"
-			+ "     jhi_user.last_name,  "
-			+ "     coalesce(sum(user_points_all.max_points),0) - coalesce(sum(user_points_old.max_points),0) as total_points"
-			+ " from"
-			+ "     ("
-			+ "         select user_id, competition_problem_id, max(points) as max_points"
-			+ "         from submission"
-			+ "         where upload_date < :timeSince"
-			+ "         group by user_id, competition_problem_id"
-			+ "     ) as user_points_old"
-			+ "     right join"
-			+ "     ("
-			+ "         select user_id, competition_problem_id, max(points) as max_points"
-			+ "         from submission"
-			+ "         group by user_id, competition_problem_id"
-			+ "     ) as user_points_all"
-			+ "     on user_points_old.user_id = user_points_all.user_id "
-			+ "     and user_points_old.competition_problem_id = user_points_all.competition_problem_id"
+			+ "     jhi_user.last_name, "
+			+ "     coalesce(sum(per_problem.delta_points), 0) as total_points"
+			+ " from ("
+			+ "     select user_id,"
+			+ "            competition_problem_id,"
+			+ "            coalesce(max(points), 0) - coalesce(max(case when upload_date < :timeSince then points end), 0) as delta_points"
+			+ "     from submission"
+			+ "     where user_id != 4"     // Not the author
+			+ "       and user_id != 2032"  // Not Pesho Orgov
+			+ "     group by user_id, competition_problem_id"
+			+ " ) as per_problem"
 			+ " join jhi_user"
-			+ " on jhi_user.id = user_points_all.user_id"
-			+ " where user_points_all.user_id != 4"  // Not the author
-			+ " and user_points_all.user_id != 2032"  // Not Pesho Orgov
-			+ " group by user_points_all.user_id"
+			+ " on jhi_user.id = per_problem.user_id"
+			+ " group by per_problem.user_id, jhi_user.first_name, jhi_user.last_name"
 			+ " order by total_points desc"
 			+ " limit :pageOffset, :pageSize ;",
 		nativeQuery = true
@@ -98,52 +90,101 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 	Integer getRootStandingsSize(@Param("timeSince") ZonedDateTime timeSince);
 
 	/**
-	 * Internal query snippet that calculates point deltas for a specific set of problems.
-	 */
-	String tableWithStandingsPerProblem =
-			  "     ("
-			+ "         select user_id, competition_problem_id, max(points) as max_points"
-			+ "         from submission"
-			+ "         where upload_date < :timeSince"
-			+ "         group by user_id, competition_problem_id"
-			+ "     ) as user_points_old"
-			+ "     right join"
-			+ "     ("
-			+ "         select user_id, competition_problem_id, max(points) as max_points"
-			+ "         from submission"
-			+ "         group by user_id, competition_problem_id"
-			+ "     ) as user_points_all"
-			+ " 	on user_points_old.user_id = user_points_all.user_id "
-			+ "     	and user_points_old.competition_problem_id = user_points_all.competition_problem_id"
-			+ " join jhi_user"
-			+ " on jhi_user.id = user_points_all.user_id"
-			+ " where user_points_all.competition_problem_id in :problemIds"
-			+ " 	and user_points_all.user_id != 4"  // Not the author
-			+ " 	and user_points_all.user_id != 2032"; // Not Pesho Orgov
-
-	/**
-	 * Base query for calculating aggregated standings (total points) for a specific set of problems.
-	 */
-	String aggregatedStandingsCommonQuery =
-			  " select user_points_all.user_id, "
-			+ "     jhi_user.first_name,"
-			+ "     jhi_user.last_name,  "
-			+ "     coalesce(sum(user_points_all.max_points),0) - coalesce(sum(user_points_old.max_points),0) as total_points"
-			+ " from" + tableWithStandingsPerProblem
-			+ " group by user_points_all.user_id";
-
-
-	/**
-	 * Calculates user standings for a specific subset of problems.
-	 *
-	 * @param timeSince Point in time to calculate deltas from.
-	 * @param problemIds List of CompetitionProblem IDs to include.
-	 * @param pageOffset Pagination offset.
-	 * @param pageSize Number of records per page.
-	 * @return List of ranking data (user info and total points).
+	 * Calculates overall points gained by a single user across the entire platform
+	 * since {@code timeSince} without passing a list of all competition problem IDs.
 	 */
 	@Query(
-		value = aggregatedStandingsCommonQuery
+		value =
+			" select per_problem.user_id, "
+			+ "     jhi_user.first_name,"
+			+ "     jhi_user.last_name, "
+			+ "     coalesce(sum(per_problem.delta_points), 0) as total_points"
+			+ " from ("
+			+ "     select user_id,"
+			+ "            competition_problem_id,"
+			+ "            coalesce(max(points), 0) - coalesce(max(case when upload_date < :timeSince then points end), 0) as delta_points"
+			+ "     from submission"
+			+ "     where user_id = :userId"
+			+ "       and user_id != 4"     // Not the author
+			+ "       and user_id != 2032"  // Not Pesho Orgov
+			+ "     group by user_id, competition_problem_id"
+			+ " ) as per_problem"
+			+ " join jhi_user"
+			+ " on jhi_user.id = per_problem.user_id"
+			+ " group by per_problem.user_id, jhi_user.first_name, jhi_user.last_name ;",
+		nativeQuery = true
+	)
+	List<Object[]> getRootUserPoints(@Param("timeSince") ZonedDateTime timeSince, @Param("userId") Long userId);
+
+	/**
+	 * Internal query snippet that calculates point deltas for a specific set of problems
+	 * in a single pass with predicates pushed inside the GROUP BY.
+	 */
+	String tableWithStandingsPerProblem =
+			  " ("
+			+ "     select user_id,"
+			+ "            competition_problem_id,"
+			+ "            coalesce(max(points), 0) - coalesce(max(case when upload_date < :timeSince then points end), 0) as delta_points"
+			+ "     from submission"
+			+ "     where competition_problem_id in :problemIds"
+			+ "       and user_id != 4"     // Not the author
+			+ "       and user_id != 2032"  // Not Pesho Orgov
+			+ "     group by competition_problem_id, user_id"
+			+ " ) as per_problem"
+			+ " join jhi_user"
+			+ " on jhi_user.id = per_problem.user_id";
+
+	/**
+	 * Internal query snippet for a single user's point deltas across a set of problems.
+	 */
+	String tableWithUserStandingsPerProblem =
+			  " ("
+			+ "     select user_id,"
+			+ "            competition_problem_id,"
+			+ "            coalesce(max(points), 0) - coalesce(max(case when upload_date < :timeSince then points end), 0) as delta_points"
+			+ "     from submission"
+			+ "     where user_id = :userId"
+			+ "       and competition_problem_id in :problemIds"
+			+ "       and user_id != 4"     // Not the author
+			+ "       and user_id != 2032"  // Not Pesho Orgov
+			+ "     group by user_id, competition_problem_id"
+			+ " ) as per_problem"
+			+ " join jhi_user"
+			+ " on jhi_user.id = per_problem.user_id";
+
+	String aggregatedSelectPrefix =
+			  " select per_problem.user_id, "
+			+ "     jhi_user.first_name,"
+			+ "     jhi_user.last_name, "
+			+ "     coalesce(sum(per_problem.delta_points), 0) as total_points"
+			+ " from";
+
+	String perProblemSelectPrefix =
+			  " select per_problem.user_id, "
+			+ "     jhi_user.first_name,"
+			+ "     jhi_user.last_name, "
+			+ "     coalesce(sum(per_problem.delta_points), 0) as total_points,"
+			// Here we use CONCAT('', json) as a hack to convert to a variable length string.
+			// The alternatives are to use
+			//    - CONVERT(json, CHAR) which works in MySQL but H2 (in unit tests) truncates to a single string
+			//    - CONVERT(json, VARCHAR) which works only in H2, and is not valid syntax in MySQL
+			+ "     CONCAT('',"
+			+ "         JSON_OBJECTAGG("
+			+ "             per_problem.competition_problem_id, "
+			+ "             per_problem.delta_points"
+			+ "         )"
+			+ "     ) as problems"
+			+ " from";
+
+	String groupByUserClause =
+			" group by per_problem.user_id, jhi_user.first_name, jhi_user.last_name";
+
+	/**
+	 * Calculates user standings for a specific subset of problems since {@code timeSince}.
+	 */
+	@Query(
+		value = aggregatedSelectPrefix + tableWithStandingsPerProblem
+			+ groupByUserClause
 			+ " order by total_points desc"
 			+ " limit :pageOffset , :pageSize ;",
 		nativeQuery = true
@@ -167,61 +208,35 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 	Integer getAggregatedStandingsSizeForProblems(@Param("timeSince") ZonedDateTime timeSince, @Param("problemIds") List<Long> problemIds);
 
 	/**
-	 * Calculates the total points gained by a specific user for a specific set of problems.
+	 * Calculates the total points gained by a specific user for a specific set of problems since {@code timeSince}.
 	 */
 	@Query(
-		value = aggregatedStandingsCommonQuery
-			+ " having user_points_all.user_id = :userId ;",
+		value = aggregatedSelectPrefix + tableWithUserStandingsPerProblem
+			+ groupByUserClause + " ;",
 		nativeQuery = true
 	)
 	List<Object[]> getAggregatedUserPointsForProblems(@Param("timeSince") ZonedDateTime timeSince, @Param("problemIds") List<Long> problemIds, @Param("userId") Long userId);
 
 	/**
-	 * Base query for calculating standings per problem, including a JSON breakdown of scores.
-	 */
-	String standingsPerProblemCommonQuery =
-			  " select user_points_all.user_id, "
-		    + "     jhi_user.first_name,"
-			+ "     jhi_user.last_name,  "
-			+ "     coalesce(sum(user_points_all.max_points),0) - coalesce(sum(user_points_old.max_points),0) as total_points,"
-			// Here we use CONCAT('', json) as a hack to convert to a variable length string.
-			// The alternatives are to use
-			//    - CONVERT(json, CHAR) which works in MySQL but H2 (in unit tests) truncates to a single string
-			//    - CONVERT(json, VARCHAR) which works only in H2, and is not valid syntax in MySQL
-			+ "     CONCAT('',"
-			+ "			JSON_OBJECTAGG("
-			+ "				user_points_all.competition_problem_id, "
-		    + "				coalesce(user_points_all.max_points,0) - coalesce(user_points_old.max_points,0)"
-			+ "			) "
-		    + " 	) as problems "
-			+ " from" + tableWithStandingsPerProblem
-			+ " group by user_points_all.user_id";
-
-	/**
-	 * Calculates detailed standings for a set of problems, including a breakdown
-	 * of points for each individual problem formatted as a JSON string.
-	 *
-	 * @param timeSince Point in time to calculate deltas from.
-	 * @param problemIds List of CompetitionProblem IDs to include.
-	 * @param pageOffset Pagination offset.
-	 * @param pageSize Number of records per page.
-	 * @return Ranking data with per-problem point breakdown.
+	 * Calculates detailed standings for a set of problems since {@code timeSince},
+	 * including a breakdown of points for each individual problem formatted as a JSON string.
 	 */
 	@Query(
-			value = standingsPerProblemCommonQuery
-				+ " order by total_points desc"
-				+ " limit :pageOffset , :pageSize ;",
-			nativeQuery = true
-		)
+		value = perProblemSelectPrefix + tableWithStandingsPerProblem
+			+ groupByUserClause
+			+ " order by total_points desc"
+			+ " limit :pageOffset , :pageSize ;",
+		nativeQuery = true
+	)
 	List<Object[]> getStandingsPerProblemForProblems(@Param("timeSince") ZonedDateTime timeSince, @Param("problemIds") List<Long> problemIds, @Param("pageOffset") long pageOffset, @Param("pageSize") long pageSize);
 
 	/**
 	 * Gets the detailed point breakdown (including per-problem scores) for a
-	 * single specific user across a set of problems.
+	 * single specific user across a set of problems since {@code timeSince}.
 	 */
 	@Query(
-		value = standingsPerProblemCommonQuery
-			+ " having user_points_all.user_id = :userId ;",
+		value = perProblemSelectPrefix + tableWithUserStandingsPerProblem
+			+ groupByUserClause + " ;",
 		nativeQuery = true
 	)
 	List<Object[]> getUserPointsPerProblem(@Param("timeSince") ZonedDateTime timeSince, @Param("problemIds") List<Long> problemIds, @Param("userId") Long userId);
@@ -240,7 +255,7 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long> 
 					+ " from submission"
 					+ " where user_id = :userId "
 					+ " and competition_problem_id in :compProblemIds"
-					+ " group by 1;",
+					+ " group by competition_problem_id;",
 			nativeQuery = true
 		)
 	List<Object[]> getSimpleUserPointsPerProblem(@Param("compProblemIds") List<Long> compProblemIds, @Param("userId") Long userId);

@@ -348,4 +348,32 @@ public class CompetitionServiceTest {
         assertThat(cp.getOrder()).isEqualTo(0);
         verify(competitionProblemRepository).save(cp);
     }
+
+    @Test
+    public void testFindPointsForUser_RootFastPath() {
+        ZonedDateTime from = ZonedDateTime.now();
+        Object[] row = new Object[] { BigInteger.valueOf(10L), "Alice", "Smith", BigDecimal.valueOf(250.0) };
+        when(competitionRepository.getRootUserPoints(from, 10L))
+            .thenReturn(Collections.singletonList(row));
+
+        UserPoints up = competitionService.findPointsForUser(1L, 10L, from, null);
+
+        assertThat(up.userId).isEqualTo(10L);
+        assertThat(up.points).isEqualTo(250);
+    }
+
+    @Test
+    public void testFindStandings_EmptySubtreeReturnsEmptyPage() {
+        Competition comp = new Competition();
+        comp.setId(42L);
+        comp.setLabel("Empty");
+        when(competitionRepository.getOne(42L)).thenReturn(comp);
+        when(competitionRepository.findByParentIn(anyList())).thenReturn(Collections.emptyList());
+        when(competitionProblemRepository.findByCompetitionIn(anyList())).thenReturn(Collections.emptyList());
+
+        Page<UserPoints> page = competitionService.findStandings(42L, PageRequest.of(0, 10), ZonedDateTime.now(), null);
+
+        assertThat(page.getTotalElements()).isEqualTo(0);
+        assertThat(page.getContent()).isEmpty();
+    }
 }
