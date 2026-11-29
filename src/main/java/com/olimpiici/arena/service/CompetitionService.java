@@ -430,6 +430,9 @@ public class CompetitionService {
 		if (filter == null) {
 			return true;
 		}
+		if (name == null) {
+			return false;
+		}
 		for (String f : filter) {
 			if (name.equals(f)) {
 				return true;
@@ -442,35 +445,52 @@ public class CompetitionService {
 	 * Finds and filters competitions in the subtree.
 	 */
 	public List<Competition> findAllCompetitionsInSubTree(Competition competition, List<String> filter) {
-		List<Competition> bfs = new ArrayList<>();
-		List<Competition> filteredCompetitions = new ArrayList<>();
-		bfs.add(competition);
-		// Find all competitions which match the filter using BFS.
+		List<Competition> matchedRoots = new ArrayList<>();
+		if (matchesFilter(competition.getLabel(), filter)) {
+			matchedRoots.add(competition);
+		} else {
+			List<Competition> bfs = Collections.singletonList(competition);
+			Set<Long> visited = new HashSet<>();
+			if (competition.getId() != null) {
+				visited.add(competition.getId());
+			}
+			// Find highest competitions in the subtree matching the filter using BFS.
+			while (!bfs.isEmpty()) {
+				List<Competition> next = competitionRepository.findByParentIn(bfs);
+				List<Competition> nextBfs = new ArrayList<>();
+				for (Competition c : next) {
+					if (c.getId() != null && !visited.add(c.getId())) {
+						continue;
+					}
+					if (matchesFilter(c.getLabel(), filter)) {
+						matchedRoots.add(c);
+					} else {
+						nextBfs.add(c);
+					}
+				}
+				bfs = nextBfs;
+			}
+		}
+
+		// Collect all competitions in the subtrees of matchedRoots without duplicates.
+		List<Competition> result = new ArrayList<>(matchedRoots);
+		Set<Long> resultIds = new HashSet<>();
+		for (Competition c : matchedRoots) {
+			if (c.getId() != null) {
+				resultIds.add(c.getId());
+			}
+		}
+		List<Competition> bfs = matchedRoots;
 		while (!bfs.isEmpty()) {
 			List<Competition> next = competitionRepository.findByParentIn(bfs);
-			bfs.clear();
+			List<Competition> nextBfs = new ArrayList<>();
 			for (Competition c : next) {
-				if (matchesFilter(c.getLabel(), filter)) {
-					filteredCompetitions.add(c);
-				} else {
-					bfs.add(c);
+				if (c.getId() == null || resultIds.add(c.getId())) {
+					result.add(c);
+					nextBfs.add(c);
 				}
 			}
-
-			bfs = next;
-		}
-
-		// Find all competitions in the subtrees of filteredCompetitions
-		List<Competition> result = new ArrayList<>();
-		if (matchesFilter(competition.getLabel(), filter)) {
-			result.add(competition);
-		}
-		result.addAll(filteredCompetitions);
-		bfs = filteredCompetitions;
-		while (!bfs.isEmpty()) {
-			List<Competition> next = competitionRepository.findByParentIn(bfs);
-			result.addAll(next);
-			bfs = next;
+			bfs = nextBfs;
 		}
 
 		return result;

@@ -376,4 +376,57 @@ public class CompetitionServiceTest {
         assertThat(page.getTotalElements()).isEqualTo(0);
         assertThat(page.getContent()).isEmpty();
     }
+
+    @Test
+    public void testFindAllCompetitionsInSubTree_UnfilteredNoDuplicates() {
+        Competition root = new Competition();
+        root.setId(1L);
+        root.setLabel("Root");
+        Competition child = new Competition();
+        child.setId(2L);
+        child.setLabel("Year");
+        Competition grandChild = new Competition();
+        grandChild.setId(3L);
+        grandChild.setLabel("A");
+
+        when(competitionRepository.findByParentIn(Collections.singletonList(root)))
+            .thenReturn(Collections.singletonList(child));
+        when(competitionRepository.findByParentIn(Collections.singletonList(child)))
+            .thenReturn(Collections.singletonList(grandChild));
+        when(competitionRepository.findByParentIn(Collections.singletonList(grandChild)))
+            .thenReturn(Collections.emptyList());
+
+        List<Competition> result = competitionService.findAllCompetitionsInSubTree(root, null);
+
+        assertThat(result).containsExactly(root, child, grandChild);
+    }
+
+    @Test
+    public void testFindAllCompetitionsInSubTree_FilteredStopsAtMatchAndHandlesNullLabel() {
+        Competition root = new Competition();
+        root.setId(1L);
+        root.setLabel("Root");
+        Competition groupA = new Competition();
+        groupA.setId(2L);
+        groupA.setLabel("A");
+        Competition nestedA = new Competition();
+        nestedA.setId(3L);
+        nestedA.setLabel("A");
+        Competition nullLabel = new Competition();
+        nullLabel.setId(4L);
+        nullLabel.setLabel(null);
+
+        when(competitionRepository.findByParentIn(Collections.singletonList(root)))
+            .thenReturn(Arrays.asList(groupA, nullLabel));
+        when(competitionRepository.findByParentIn(Collections.singletonList(nullLabel)))
+            .thenReturn(Collections.emptyList());
+        when(competitionRepository.findByParentIn(Collections.singletonList(groupA)))
+            .thenReturn(Collections.singletonList(nestedA));
+        when(competitionRepository.findByParentIn(Collections.singletonList(nestedA)))
+            .thenReturn(Collections.emptyList());
+
+        List<Competition> result = competitionService.findAllCompetitionsInSubTree(root, Collections.singletonList("A"));
+
+        assertThat(result).containsExactly(groupA, nestedA);
+    }
 }
