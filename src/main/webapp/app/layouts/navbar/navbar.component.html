@@ -191,6 +191,12 @@
                             <span jhiTranslate="global.menu.admin.adminAuditLog">Admin audit log</span>
                         </a>
                     </li>
+                    <li>
+                        <a class="dropdown-item" routerLink="admin/cleanups" routerLinkActive="active" (click)="collapseNavbar()">
+                            <fa-icon icon="trash-alt" fixedWidth="true"></fa-icon>
+                            <span jhiTranslate="global.menu.admin.cleanups">Cleanups</span>
+                        </a>
+                    </li>
                     <!-- jhipster-needle-add-element-to-admin-menu - JHipster will add entities to the admin menu here -->
                 </ul>
             </li>

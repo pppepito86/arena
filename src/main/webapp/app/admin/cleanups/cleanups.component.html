@@ -1,0 +1,397 @@
+<ng-template #dateCell let-date="date">
+    <ng-container *ngIf="date; else noDate">
+        {{ date | date:'yyyy-MM-dd HH:mm' }}
+        <span class="text-muted">({{ formatAge(date) }})</span>
+    </ng-container>
+    <ng-template #noDate><span class="text-muted">—</span></ng-template>
+</ng-template>
+
+<div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 id="cleanups-page-heading" class="mb-0">Cleanups</h2>
+        <button type="button" class="btn btn-primary btn-sm" (click)="onRefresh()" [disabled]="isBusy">
+            <fa-icon [icon]="'sync'"></fa-icon> Refresh
+        </button>
+    </div>
+
+    <div class="alert alert-danger py-2" *ngIf="errorMessage">{{ errorMessage }}</div>
+    <div class="alert alert-success py-2" *ngIf="statusMessage">{{ statusMessage }}</div>
+    <div class="text-muted mb-3" *ngIf="isLoading && !report">Scanning Arena for cleanup opportunities...</div>
+
+    <ng-container *ngIf="report">
+        <!-- Quick overview badges -->
+        <div class="mb-3 d-flex flex-wrap">
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.unattachedProblems.length > 0 ? 'badge-warning' : 'badge-light'">
+                Unattached problems: {{ report.unattachedProblems.length }}
+            </span>
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.detachedCompetitionTrees.length > 0 ? 'badge-warning' : 'badge-light'">
+                Trees outside root (1): {{ report.detachedCompetitionTrees.length }}
+            </span>
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.unusedHiddenTags.length > 0 ? 'badge-info' : 'badge-light'">
+                Unused hidden tags: {{ report.unusedHiddenTags.length }}
+            </span>
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.brokenProblems.length > 0 ? 'badge-warning' : 'badge-light'">
+                Broken problems: {{ report.brokenProblems.length }}
+            </span>
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.emptyLeafCompetitions.length > 0 ? 'badge-info' : 'badge-light'">
+                Empty folders: {{ report.emptyLeafCompetitions.length }}
+            </span>
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.orphanProblemDirs.length > 0 ? 'badge-info' : 'badge-light'">
+                Orphan disk folders: {{ report.orphanProblemDirs.length }}
+            </span>
+            <span class="badge mr-2 mb-1 p-2" [ngClass]="report.badSubmissions.length > 0 ? 'badge-danger' : 'badge-light'">
+                Bad submissions: {{ report.badSubmissions.length }}
+            </span>
+        </div>
+
+        <!-- 1. Problems without a CompetitionProblem -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <strong>Unattached problems (not in any competition)</strong>
+                <span class="badge" [ngClass]="report.unattachedProblems.length > 0 ? 'badge-warning' : 'badge-success'">
+                    {{ report.unattachedProblems.length }}
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="text-muted small px-3 py-2" *ngIf="report.unattachedProblems.length === 0">None found.</div>
+                <table class="table table-sm table-striped mb-0" *ngIf="report.unattachedProblems.length > 0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Upload / Activity Date</th>
+                            <th>Submissions</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let p of report.unattachedProblems">
+                            <td>{{ p.id }}</td>
+                            <td>
+                                <a [routerLink]="['/problem', p.id, 'edit']">{{ p.title || '(untitled)' }}</a>
+                            </td>
+                            <td class="text-nowrap small">
+                                <ng-container *ngTemplateOutlet="dateCell; context: { date: p.lastActivityDate }"></ng-container>
+                            </td>
+                            <td class="small">
+                                {{ p.submissionCount }}
+                                <span class="text-muted" *ngIf="p.userSubmissionCount > 0">({{ p.userSubmissionCount }} user)</span>
+                            </td>
+                            <td class="text-right text-nowrap">
+                                <button
+                                    type="button"
+                                    class="btn btn-danger btn-sm"
+                                    [disabled]="isBusy || !p.canDelete"
+                                    [title]="p.canDelete ? 'Delete problem' : 'Cannot delete: has regular user submissions'"
+                                    (click)="deleteProblem(p.id, p.title)"
+                                >
+                                    <fa-icon [icon]="'trash-alt'"></fa-icon> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. Competition trees not attached to root (1) -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <strong>Competition trees not attached to root (1)</strong>
+                <span class="badge" [ngClass]="report.detachedCompetitionTrees.length > 0 ? 'badge-warning' : 'badge-success'">
+                    {{ report.detachedCompetitionTrees.length }}
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="text-muted small px-3 py-2" *ngIf="report.detachedCompetitionTrees.length === 0">None found.</div>
+                <table class="table table-sm table-striped mb-0" *ngIf="report.detachedCompetitionTrees.length > 0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Label</th>
+                            <th>Type</th>
+                            <th>Sub-folders</th>
+                            <th>Problems</th>
+                            <th>Last Activity Date</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let c of report.detachedCompetitionTrees">
+                            <td>{{ c.id }}</td>
+                            <td>
+                                <a [routerLink]="['/competition', c.id, 'edit']">{{ c.label || '(untitled)' }}</a>
+                                <a [routerLink]="['/catalog', c.id]" class="small text-muted ml-2">view</a>
+                            </td>
+                            <td>
+                                <span class="badge badge-info" *ngIf="c.playground">Playground (2)</span>
+                                <span class="badge badge-warning" *ngIf="!c.playground">Detached</span>
+                            </td>
+                            <td>{{ c.descendantCount }}</td>
+                            <td>{{ c.problemCount }}</td>
+                            <td class="text-nowrap small">
+                                <ng-container *ngTemplateOutlet="dateCell; context: { date: c.lastActivityDate }"></ng-container>
+                            </td>
+                            <td class="text-right text-nowrap">
+                                <button
+                                    type="button"
+                                    class="btn btn-danger btn-sm"
+                                    [disabled]="isBusy || !c.canDelete"
+                                    [title]="c.canDelete ? 'Delete empty tree' : 'Remove or delete problems inside this tree first'"
+                                    (click)="deleteCompetition(c.id, c.label, c.descendantCount)"
+                                >
+                                    <fa-icon [icon]="'trash-alt'"></fa-icon> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. Unused hidden tags -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>Unused hidden tags</strong>
+                    <small class="text-muted ml-2">visible != true, 0 problems and 0 submissions</small>
+                </div>
+                <div>
+                    <button
+                        type="button"
+                        class="btn btn-danger btn-sm mr-2"
+                        *ngIf="report.unusedHiddenTags.length > 0"
+                        [disabled]="isBusy || selectedTagIds.size === 0"
+                        (click)="bulkDeleteSelectedTags()"
+                    >
+                        <fa-icon [icon]="'trash-alt'"></fa-icon> Delete selected ({{ selectedTagIds.size }})
+                    </button>
+                    <span class="badge" [ngClass]="report.unusedHiddenTags.length > 0 ? 'badge-info' : 'badge-success'">
+                        {{ report.unusedHiddenTags.length }}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body py-2">
+                <div class="text-muted small" *ngIf="report.unusedHiddenTags.length === 0">None found.</div>
+                <ng-container *ngIf="report.unusedHiddenTags.length > 0">
+                    <div class="form-check mb-2">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="cleanup-select-all-tags"
+                            [checked]="allTagsSelected"
+                            [disabled]="isBusy"
+                            (change)="toggleAllTags($event.target.checked)"
+                        />
+                        <label class="form-check-label small font-weight-bold" for="cleanup-select-all-tags">Select all</label>
+                    </div>
+                    <div class="d-flex flex-wrap">
+                        <div class="form-check form-check-inline mr-3 mb-1" *ngFor="let tag of report.unusedHiddenTags">
+                            <input
+                                type="checkbox"
+                                class="form-check-input"
+                                [id]="'cleanup-tag-' + tag.id"
+                                [checked]="selectedTagIds.has(tag.id)"
+                                [disabled]="isBusy"
+                                (change)="toggleTag(tag.id, $event.target.checked)"
+                            />
+                            <label class="form-check-label small" [for]="'cleanup-tag-' + tag.id">
+                                {{ tag.title || '(unnamed #' + tag.id + ')' }}
+                            </label>
+                        </div>
+                    </div>
+                </ng-container>
+            </div>
+        </div>
+
+        <!-- 4. Abandoned / broken problems under root (1) -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <strong>Abandoned / broken problems under root (1)</strong>
+                <span class="badge" [ngClass]="report.brokenProblems.length > 0 ? 'badge-warning' : 'badge-success'">
+                    {{ report.brokenProblems.length }}
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="text-muted small px-3 py-2" *ngIf="report.brokenProblems.length === 0">None found.</div>
+                <table class="table table-sm table-striped mb-0" *ngIf="report.brokenProblems.length > 0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Competition</th>
+                            <th>Issues</th>
+                            <th>Upload / Activity Date</th>
+                            <th>Submissions</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let p of report.brokenProblems">
+                            <td>{{ p.id }}</td>
+                            <td>
+                                <a [routerLink]="['/problem', p.id, 'edit']">{{ p.title || '(untitled)' }}</a>
+                            </td>
+                            <td class="small">
+                                <a [routerLink]="['/competition', p.competitionId, 'edit']">{{ p.competitionPath }}</a>
+                            </td>
+                            <td>
+                                <span class="badge badge-warning mr-1" *ngFor="let r of p.reasons">{{ r }}</span>
+                            </td>
+                            <td class="text-nowrap small">
+                                <ng-container *ngTemplateOutlet="dateCell; context: { date: p.lastActivityDate }"></ng-container>
+                            </td>
+                            <td class="small">
+                                {{ p.submissionCount }}
+                                <span class="text-muted" *ngIf="p.userSubmissionCount > 0">({{ p.userSubmissionCount }} user)</span>
+                            </td>
+                            <td class="text-right text-nowrap">
+                                <button
+                                    type="button"
+                                    class="btn btn-danger btn-sm"
+                                    [disabled]="isBusy || !p.canDelete"
+                                    [title]="p.canDelete ? 'Delete problem' : 'Cannot delete: has regular user submissions'"
+                                    (click)="deleteProblem(p.id, p.title)"
+                                >
+                                    <fa-icon [icon]="'trash-alt'"></fa-icon> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 5. Empty leaf competition folders under root (1) -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <strong>Empty leaf competition folders under root (1)</strong>
+                <span class="badge" [ngClass]="report.emptyLeafCompetitions.length > 0 ? 'badge-info' : 'badge-success'">
+                    {{ report.emptyLeafCompetitions.length }}
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="text-muted small px-3 py-2" *ngIf="report.emptyLeafCompetitions.length === 0">None found.</div>
+                <table class="table table-sm table-striped mb-0" *ngIf="report.emptyLeafCompetitions.length > 0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Path</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let c of report.emptyLeafCompetitions">
+                            <td>{{ c.id }}</td>
+                            <td>
+                                <a [routerLink]="['/competition', c.id, 'edit']">{{ c.path }}</a>
+                            </td>
+                            <td class="text-right text-nowrap">
+                                <button
+                                    type="button"
+                                    class="btn btn-danger btn-sm"
+                                    [disabled]="isBusy"
+                                    (click)="deleteCompetition(c.id, c.label)"
+                                >
+                                    <fa-icon [icon]="'trash-alt'"></fa-icon> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 6. Orphan problem folders on disk -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <strong>Orphan problem folders on disk</strong>
+                <div>
+                    <button
+                        type="button"
+                        class="btn btn-danger btn-sm mr-2"
+                        *ngIf="report.orphanProblemDirs.length > 0"
+                        [disabled]="isBusy || selectedDirIds.size === 0"
+                        (click)="bulkDeleteSelectedDirs()"
+                    >
+                        <fa-icon [icon]="'trash-alt'"></fa-icon>
+                        Delete selected ({{ selectedDirIds.size }} · {{ formatBytes(selectedDirsTotalBytes) }})
+                    </button>
+                    <span class="badge" [ngClass]="report.orphanProblemDirs.length > 0 ? 'badge-info' : 'badge-success'">
+                        {{ report.orphanProblemDirs.length }}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="text-muted small px-3 py-2" *ngIf="report.orphanProblemDirs.length === 0">None found.</div>
+                <table class="table table-sm table-striped mb-0" *ngIf="report.orphanProblemDirs.length > 0">
+                    <thead>
+                        <tr>
+                            <th style="width: 36px;">
+                                <input
+                                    type="checkbox"
+                                    [checked]="allDirsSelected"
+                                    [disabled]="isBusy"
+                                    (change)="toggleAllDirs($event.target.checked)"
+                                />
+                            </th>
+                            <th>Problem ID / Folder</th>
+                            <th>Size</th>
+                            <th>Last Modified</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let d of report.orphanProblemDirs">
+                            <td>
+                                <input
+                                    type="checkbox"
+                                    [checked]="selectedDirIds.has(d.problemId)"
+                                    [disabled]="isBusy"
+                                    (change)="toggleDir(d.problemId, $event.target.checked)"
+                                />
+                            </td>
+                            <td><code>problems/{{ d.dirName }}</code></td>
+                            <td class="small">{{ formatBytes(d.sizeBytes) }}</td>
+                            <td class="text-nowrap small">
+                                <ng-container *ngTemplateOutlet="dateCell; context: { date: d.lastModifiedDate }"></ng-container>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 7. Bad submissions (same definition as Metrics page) -->
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <strong>Bad submissions</strong>
+                <span class="badge" [ngClass]="report.badSubmissions.length > 0 ? 'badge-danger' : 'badge-success'">
+                    {{ report.badSubmissions.length }}
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <div class="text-muted small px-3 py-2" *ngIf="report.badSubmissions.length === 0">None found.</div>
+                <table class="table table-sm table-striped mb-0" *ngIf="report.badSubmissions.length > 0">
+                    <thead>
+                        <tr>
+                            <th>Submission ID</th>
+                            <th>User</th>
+                            <th>Problem</th>
+                            <th>Upload Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let s of report.badSubmissions">
+                            <td><a [routerLink]="['/submission', s.id, 'view']">{{ s.id }}</a></td>
+                            <td>{{ s.userLogin || '—' }}</td>
+                            <td>{{ s.problemTitle || '—' }}</td>
+                            <td class="text-nowrap small">
+                                <ng-container *ngTemplateOutlet="dateCell; context: { date: s.uploadDate }"></ng-container>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </ng-container>
+</div>

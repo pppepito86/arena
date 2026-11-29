@@ -45,6 +45,7 @@
                 "logs": "Logs",
                 "audits": "Audits",
                 "adminAuditLog": "Admin audit log",
+                "cleanups": "Cleanups",
                 "apidocs": "API",
                 "database": "Database",
                 "jhipster-needle-menu-add-admin-element": "JHipster will add additional menu entries here (do not translate!)"

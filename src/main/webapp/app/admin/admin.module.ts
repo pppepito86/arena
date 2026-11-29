@@ -8,6 +8,7 @@ import { ArenaSharedModule } from 'app/shared';
 import {
     adminState,
     AdminAuditLogComponent,
+    CleanupsComponent,
     AuditsComponent,
     UserMgmtComponent,
     UserMgmtDetailComponent,
@@ -31,6 +32,7 @@ import {
     ],
     declarations: [
         AdminAuditLogComponent,
+        CleanupsComponent,
         AuditsComponent,
         UserMgmtComponent,
         UserMgmtDetailComponent,
