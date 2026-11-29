@@ -130,7 +130,7 @@ public class CompetitionProblemService {
             .collect(Collectors.toList());
     }
 
-	public void submitAuthorsIfNeeded(Long id) throws IOException {
+	public boolean submitAuthorsIfNeeded(Long id) throws IOException {
     	CompetitionProblemDTO competitionProblemDTO = findOne(id).get();
 
 
@@ -139,7 +139,7 @@ public class CompetitionProblemService {
     			.getAuthorSolution(applicationProperties.getWorkDir(), problemId);
     	if (!maybeAuthor.isPresent()) {
     		log.error("No author solution for problem " + competitionProblemDTO.getTitle() + "(" + problemId + ")");
-    		return;
+    		return false;
     	}
     	File author = maybeAuthor.get();
 
@@ -155,7 +155,7 @@ public class CompetitionProblemService {
     		s.setVerdict("waiting");
     		submissionService.save(s);
     	}
-
+    	return true;
 	}
 
 	public void autoSetTimeLimits() throws Exception {
