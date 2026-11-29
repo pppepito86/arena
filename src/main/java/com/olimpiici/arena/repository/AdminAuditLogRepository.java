@@ -34,4 +34,9 @@ public interface AdminAuditLogRepository extends JpaRepository<AdminAuditLog, Lo
 
     @Query("select distinct l.adminLogin from AdminAuditLog l order by l.adminLogin")
     List<String> findDistinctAdminLogins();
+
+    @Query("select l.entityType, l.entityId, max(l.performedDate) from AdminAuditLog l "
+        + "where l.entityId is not null and l.entityType in ('problem', 'competition') "
+        + "group by l.entityType, l.entityId")
+    List<Object[]> findLatestAuditDates();
 }

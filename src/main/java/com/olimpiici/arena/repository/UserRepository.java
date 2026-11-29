@@ -84,4 +84,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findOneWithAuthoritiesByEmail(String email);
 
     Page<User> findAllByLoginNot(Pageable pageable, String login);
+
+    @Query("select u.id from User u join u.authorities a where a.name = 'ROLE_ADMIN'")
+    List<Long> findAdminUserIds();
 }

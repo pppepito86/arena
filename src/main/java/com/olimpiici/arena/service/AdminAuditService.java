@@ -38,6 +38,8 @@ public class AdminAuditService {
     public static final String SYSTEM_LOGIN = "system";
 
     public static final String ENTITY_PROBLEM = "problem";
+    public static final String ENTITY_COMPETITION = "competition";
+    public static final String ENTITY_TAG = "tag";
     public static final String ENTITY_USER = "user";
 
     private final Logger log = LoggerFactory.getLogger(AdminAuditService.class);

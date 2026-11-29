@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.olimpiici.arena.domain.CompetitionProblem;
@@ -114,4 +115,19 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Submission> findByVerdict(String verdict);
 
     Optional<Submission> findByTagsId(Long tagsId);
+
+    @Query("select s.competitionProblem.problem.id, count(s), "
+        + "sum(case when s.user.id in (:excludedUserIds) then 0L else 1L end), max(s.uploadDate) "
+        + "from Submission s "
+        + "where s.competitionProblem is not null and s.competitionProblem.problem is not null "
+        + "group by s.competitionProblem.problem.id")
+    List<Object[]> summarizeSubmissionsByProblem(@Param("excludedUserIds") Collection<Long> excludedUserIds);
+
+    @Query("select s.id, s.uploadDate, u.login, p.title from Submission s "
+        + "join s.user u "
+        + "left join s.competitionProblem cp "
+        + "left join cp.problem p "
+        + "where s.verdict = '' and u.id <> 4 "
+        + "order by s.id desc")
+    List<Object[]> findBadSubmissionSummaries();
 }

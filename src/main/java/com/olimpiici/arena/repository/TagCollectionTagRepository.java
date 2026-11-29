@@ -20,7 +20,8 @@ public interface TagCollectionTagRepository extends JpaRepository<TagCollectionT
 	List<TagCollectionTag> findByCollection(TagCollection collection);
 	List<TagCollectionTag> findByTag(Tag tag);
 	void deleteByCollection(TagCollection collection);
-	
+	void deleteByTagId(Long tagId);
+
 	@Query("SELECT t.tag.id, COUNT(t.collection) FROM TagCollectionTag t GROUP BY t.tag.id")
 	List<Object[]> tagsByPopularity();
 }
