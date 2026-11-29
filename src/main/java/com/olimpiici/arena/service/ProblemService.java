@@ -29,6 +29,7 @@ import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -94,6 +95,9 @@ public class ProblemService {
 
     @Autowired
     private WorkerPool workerPool;
+
+    @Autowired(required = false)
+    private CacheManager cacheManager;
 
     public ProblemService(ProblemRepository problemRepository,
     		ProblemMapper problemMapper,
@@ -187,6 +191,7 @@ public class ProblemService {
         problemRepository.saveAndFlush(problem);
 
         competitionProblemRepository.deleteInBatch(compProblems);
+        CompetitionService.evictCompetitionTreeCache(cacheManager);
 
         problemRepository.deleteById(id);
 

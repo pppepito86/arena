@@ -25,6 +25,8 @@ import java.util.stream.Stream;
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,6 +76,9 @@ public class AdminCleanupService {
     private final ProblemService problemService;
     private final AdminAuditService adminAuditService;
     private final ApplicationProperties applicationProperties;
+
+    @Autowired(required = false)
+    private CacheManager cacheManager;
 
     public AdminCleanupService(
             CompetitionRepository competitionRepository,
@@ -281,6 +286,7 @@ public class AdminCleanupService {
         for (int i = subtree.size() - 1; i >= 0; i--) {
             competitionRepository.deleteById(subtree.get(i).getId());
         }
+        CompetitionService.evictCompetitionTreeCache(cacheManager);
         adminAuditService.log(
             "competition.cleanup_delete",
             AdminAuditService.ENTITY_COMPETITION,

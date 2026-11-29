@@ -34,6 +34,8 @@ import org.apache.http.impl.conn.PoolingHttpClientConnectionManager;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -79,6 +81,9 @@ public class InfosImportService {
     private final ApplicationProperties applicationProperties;
     private final TransactionTemplate transactionTemplate;
     private final CloseableHttpClient httpClient;
+
+    @Autowired(required = false)
+    private CacheManager cacheManager;
 
     private final Object importTreeLock = new Object();
     private volatile URI infosBaseUri = URI.create(DEFAULT_INFOS_BASE_URL);
@@ -215,6 +220,7 @@ public class InfosImportService {
 
                     return new CreatedEntities(problem.getId(), cp.getId(), targetComp.getId(), newlyCreatedCompIds);
                 });
+                CompetitionService.evictCompetitionTreeCache(cacheManager);
             }
 
             // 4. Extract & stage ZIP on disk; roll back created rows + workdir if extraction fails
@@ -380,6 +386,7 @@ public class InfosImportService {
                     }
                     return null;
                 });
+                CompetitionService.evictCompetitionTreeCache(cacheManager);
             } catch (Exception cleanupEx) {
                 log.error("Failed to roll back DB entities for problem {} after ZIP error", created.problemId, cleanupEx);
             }

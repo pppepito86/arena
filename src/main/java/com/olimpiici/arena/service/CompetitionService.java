@@ -4,11 +4,14 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -16,11 +19,15 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationAdapter;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.olimpiici.arena.domain.Competition;
 import com.olimpiici.arena.domain.CompetitionProblem;
@@ -55,6 +62,8 @@ public class CompetitionService {
 
     private final Logger log = LoggerFactory.getLogger(CompetitionService.class);
 
+    public static final String COMPETITION_SUBTREE_PROBLEMS_CACHE = "competitionSubtreeProblems";
+
     @Autowired
     private CompetitionRepository competitionRepository;
 
@@ -82,6 +91,9 @@ public class CompetitionService {
 	@Autowired
     private ProblemRepository problemRepository;
 
+    @Autowired(required = false)
+    private CacheManager cacheManager;
+
 	private final int MAX_PROBLEM_COLUMNS = 10;
 
     /**
@@ -95,6 +107,7 @@ public class CompetitionService {
 
         Competition competition = competitionMapper.toEntity(competitionDTO);
         competition = competitionRepository.save(competition);
+        evictCompetitionTreeCache(cacheManager);
         return competitionMapper.toDto(competition);
     }
 
@@ -132,6 +145,7 @@ public class CompetitionService {
     public void delete(Long id) {
         log.debug("Request to delete Competition : {}", id);
         competitionRepository.deleteById(id);
+        evictCompetitionTreeCache(cacheManager);
     }
 
 	/**
@@ -295,10 +309,7 @@ public class CompetitionService {
 					.getRootStandings(from, pageable.getOffset(), pageable.getPageSize());
 			size = competitionRepository.getRootStandingsSize(from);
 		} else {
-			Competition competition = competitionRepository.getOne(competitionId);
-			List<Long> problems = findAllProblemsInSubTree(competition, filter).stream()
-					.map(cp -> cp.getId())
-					.collect(Collectors.toList());
+			List<Long> problems = findAllProblemIdsInSubTree(competitionId, filter);
 
 			if (problems.isEmpty()) {
 				return new PageImpl<>(Collections.emptyList(), pageable, 0);
@@ -336,10 +347,7 @@ public class CompetitionService {
 			return parseRawStandingsRow(raw.get(0));
 		}
 
-		Competition competition = competitionRepository.getOne(competitionId);
-		List<Long> problems = findAllProblemsInSubTree(competition, filter).stream()
-				.map(cp -> cp.getId())
-				.collect(Collectors.toList());
+		List<Long> problems = findAllProblemIdsInSubTree(competitionId, filter);
 		return findPointsForUser(problems, userId, from, filter);
 	}
 
@@ -508,9 +516,85 @@ public class CompetitionService {
 	 */
 	public List<CompetitionProblem> findAllProblemsInSubTree(Competition competition, List<String> filter) {
 		List<Competition> competitions = findAllCompetitionsInSubTree(competition, filter);
+		if (competitions.isEmpty()) {
+			return Collections.emptyList();
+		}
 		List<CompetitionProblem> problems = competitionProblemRepository
 			.findByCompetitionIn(competitions);
 		return problems;
+	}
+
+	/**
+	 * Finds all distinct competition problem IDs in the filtered subtree of a competition,
+	 * caching the result in Ehcache to avoid repeated tree traversals.
+	 */
+	@SuppressWarnings("unchecked")
+	public List<Long> findAllProblemIdsInSubTree(Long competitionId, List<String> filter) {
+		Object cacheKey = buildSubtreeCacheKey(competitionId, filter);
+		Cache cache = cacheManager != null ? cacheManager.getCache(COMPETITION_SUBTREE_PROBLEMS_CACHE) : null;
+		if (cache != null) {
+			List<Long> cached = cache.get(cacheKey, List.class);
+			if (cached != null) {
+				return cached;
+			}
+		}
+
+		Competition competition = competitionRepository.getOne(competitionId);
+		List<Long> problemIds = Collections.unmodifiableList(new ArrayList<>(
+			findAllProblemsInSubTree(competition, filter).stream()
+				.map(CompetitionProblem::getId)
+				.filter(Objects::nonNull)
+				.collect(Collectors.toCollection(LinkedHashSet::new))
+		));
+
+		if (cache != null) {
+			cache.put(cacheKey, problemIds);
+		}
+		return problemIds;
+	}
+
+	static Object buildSubtreeCacheKey(Long competitionId, List<String> filter) {
+		if (filter == null) {
+			return Arrays.asList(competitionId, null);
+		}
+		List<String> normalizedFilter = Collections.unmodifiableList(
+			filter.stream()
+				.filter(Objects::nonNull)
+				.distinct()
+				.sorted()
+				.collect(Collectors.toList())
+		);
+		return Arrays.asList(competitionId, normalizedFilter);
+	}
+
+	/**
+	 * Clears a named cache after the current transaction commits (or immediately if no
+	 * transaction is active). Null-safe for unit tests without a CacheManager.
+	 */
+	public static void evictCacheAfterCommit(CacheManager cacheManager, String cacheName) {
+		if (cacheManager == null) {
+			return;
+		}
+		Runnable clear = () -> {
+			Cache cache = cacheManager.getCache(cacheName);
+			if (cache != null) {
+				cache.clear();
+			}
+		};
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+				@Override
+				public void afterCommit() {
+					clear.run();
+				}
+			});
+		} else {
+			clear.run();
+		}
+	}
+
+	public static void evictCompetitionTreeCache(CacheManager cacheManager) {
+		evictCacheAfterCommit(cacheManager, COMPETITION_SUBTREE_PROBLEMS_CACHE);
 	}
 
 	/**
@@ -588,6 +672,7 @@ public class CompetitionService {
 					competitionRepository.save(comp);
 				}
 			});
+		evictCompetitionTreeCache(cacheManager);
 	}
 
 	/**
@@ -638,5 +723,6 @@ public class CompetitionService {
 					competitionProblemRepository.save(cp);
 				}
 			});
+		evictCompetitionTreeCache(cacheManager);
 	}
 }

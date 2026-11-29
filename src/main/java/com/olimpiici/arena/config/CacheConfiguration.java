@@ -37,6 +37,7 @@ public class CacheConfiguration {
         return cm -> {
             cm.createCache(com.olimpiici.arena.repository.UserRepository.USERS_BY_LOGIN_CACHE, jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.repository.UserRepository.USERS_BY_EMAIL_CACHE, jcacheConfiguration);
+            cm.createCache(com.olimpiici.arena.service.CompetitionService.COMPETITION_SUBTREE_PROBLEMS_CACHE, jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.domain.User.class.getName(), jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.domain.Authority.class.getName(), jcacheConfiguration);
             cm.createCache(com.olimpiici.arena.domain.User.class.getName() + ".authorities", jcacheConfiguration);

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -428,5 +430,59 @@ public class CompetitionServiceTest {
         List<Competition> result = competitionService.findAllCompetitionsInSubTree(root, Collections.singletonList("A"));
 
         assertThat(result).containsExactly(groupA, nestedA);
+    }
+
+    @Test
+    public void testFindAllProblemIdsInSubTree_CachesAndEvictsOnMutation() {
+        ConcurrentMapCacheManager cacheManager =
+            new ConcurrentMapCacheManager(CompetitionService.COMPETITION_SUBTREE_PROBLEMS_CACHE);
+        ReflectionTestUtils.setField(competitionService, "cacheManager", cacheManager);
+
+        Competition root = new Competition();
+        root.setId(1L);
+        root.setLabel("Root");
+        Competition groupA = new Competition();
+        groupA.setId(2L);
+        groupA.setLabel("A");
+        CompetitionProblem cp = new CompetitionProblem();
+        cp.setId(101L);
+
+        when(competitionRepository.getOne(1L)).thenReturn(root);
+        when(competitionRepository.findByParentIn(Collections.singletonList(root)))
+            .thenReturn(Collections.singletonList(groupA));
+        when(competitionRepository.findByParentIn(Collections.singletonList(groupA)))
+            .thenReturn(Collections.emptyList());
+        when(competitionProblemRepository.findByCompetitionIn(Collections.singletonList(groupA)))
+            .thenReturn(Collections.singletonList(cp));
+
+        List<Long> first = competitionService.findAllProblemIdsInSubTree(1L, Arrays.asList("B", "A"));
+        List<Long> second = competitionService.findAllProblemIdsInSubTree(1L, Arrays.asList("A", "B"));
+
+        assertThat(first).containsExactly(101L);
+        assertThat(second).containsExactly(101L);
+        verify(competitionProblemRepository, times(1)).findByCompetitionIn(anyList());
+
+        // Mutation evicts cache
+        competitionService.delete(99L);
+
+        List<Long> afterEvict = competitionService.findAllProblemIdsInSubTree(1L, Arrays.asList("A", "B"));
+        assertThat(afterEvict).containsExactly(101L);
+        verify(competitionProblemRepository, times(2)).findByCompetitionIn(anyList());
+    }
+
+    @Test
+    public void testBuildSubtreeCacheKey_DoesNotCollideNullEmptyBlankOrCommas() {
+        Object keyNull = CompetitionService.buildSubtreeCacheKey(2L, null);
+        Object keyEmpty = CompetitionService.buildSubtreeCacheKey(2L, Collections.emptyList());
+        Object keyBlank = CompetitionService.buildSubtreeCacheKey(2L, Arrays.asList("", ""));
+        Object keyComma = CompetitionService.buildSubtreeCacheKey(2L, Arrays.asList("A,B", "C"));
+        Object keySplit = CompetitionService.buildSubtreeCacheKey(2L, Arrays.asList("A", "B", "C"));
+        Object keyReordered = CompetitionService.buildSubtreeCacheKey(2L, Arrays.asList("C", "A", "B"));
+
+        assertThat(keyNull).isNotEqualTo(keyEmpty);
+        assertThat(keyNull).isNotEqualTo(keyBlank);
+        assertThat(keyEmpty).isNotEqualTo(keyBlank);
+        assertThat(keyComma).isNotEqualTo(keySplit);
+        assertThat(keySplit).isEqualTo(keyReordered);
     }
 }

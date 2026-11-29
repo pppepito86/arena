@@ -12,6 +12,7 @@ import org.apache.commons.io.FilenameUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +47,9 @@ public class CompetitionProblemService {
     @Autowired
     private AdminAuditService adminAuditService;
 
+    @Autowired(required = false)
+    private CacheManager cacheManager;
+
     private final CompetitionProblemRepository competitionProblemRepository;
     private final CompetitionProblemMapper competitionProblemMapper;
     private final SubmissionService submissionService;
@@ -74,6 +78,7 @@ public class CompetitionProblemService {
 
         CompetitionProblem competitionProblem = competitionProblemMapper.toEntity(competitionProblemDTO);
         competitionProblem = competitionProblemRepository.save(competitionProblem);
+        CompetitionService.evictCompetitionTreeCache(cacheManager);
         return competitionProblemMapper.toDto(competitionProblem);
     }
 
@@ -120,6 +125,7 @@ public class CompetitionProblemService {
     public void delete(Long id) {
         log.debug("Request to delete CompetitionProblem : {}", id);
         competitionProblemRepository.deleteById(id);
+        CompetitionService.evictCompetitionTreeCache(cacheManager);
     }
 
 
