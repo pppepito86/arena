@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# Set UTF-8 locale
+export LANG=C.UTF-8
+
 RELEASES=~/arena/releases
 mkdir -p "$RELEASES"
 
