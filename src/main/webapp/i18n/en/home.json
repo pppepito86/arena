@@ -1,5 +1,14 @@
 {
     "home": {
-        "title": "Arena"
+        "title": "Arena",
+        "welcome": "Welcome to Arena!",
+        "subtitle": "Practice with problems from Bulgarian competitive programming contests.",
+        "contact": "Questions & issues:",
+        "browseProblems": "Problems",
+        "standings": {
+            "title": "Past Month Standings",
+            "empty": "No results in the past month.",
+            "error": "Failed to load."
+        }
     }
 }

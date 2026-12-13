@@ -1,23 +1,67 @@
-<div class="row">
-    <div class="col-md-3">
-        <span class="hipster img-fluid rounded"></span>
-    </div>
-    <div class="col-md-5">
-        <h1 class="display-4">Добре дошли!</h1>
+<div class="home-page">
+    <section class="home-hero">
+        <div class="home-hero-brand">
+            <span class="hipster" aria-hidden="true"></span>
+            <div class="home-hero-text">
+                <h1 class="home-title" jhiTranslate="home.welcome">Добре дошли в Арена!</h1>
+                <p class="home-subtitle">
+                    <span jhiTranslate="home.subtitle">Тренирайте със задачи от българските състезания по информатика.</span>
+                    <span class="home-contact">
+                        <span jhiTranslate="home.contact">Въпроси и проблеми:</span>
+                        <a href="mailto:arena-olimpiici@googlegroups.com">arena-olimpiici@googlegroups.com</a>
+                    </span>
+                </p>
+            </div>
+        </div>
+        <div class="home-hero-actions">
+            <a class="btn btn-primary" routerLink="/catalog">
+                <fa-icon icon="book" fixedWidth="true"></fa-icon>
+                <span jhiTranslate="home.browseProblems">Задачи</span>
+            </a>
+        </div>
+    </section>
 
-        <p>
-           Нови функционалности:
-        </p>
+    <section class="home-standings" data-testid="home-monthly-standings">
+        <div class="home-standings-header">
+            <h2 class="home-section-title" jhiTranslate="home.standings.title">Класиране за последния месец</h2>
+        </div>
 
-        <ul>
-            <li> Поддържаме C++ 11, 14 и 17.</li>
-            <li> Имаме всички задачи от 2009 насам.</li>
-            <li> Можете да изпращате линкове към решенията си.</li>
-        </ul>
-	
-	<p><b>Помогнете ни да категоризираме задачите по теми! </b> След като решите някоя задача за 100 точки, оставете тагове на решението си. Когато няколко човека поставят един и същ таг, той ще стане публичен и всички ще могат да го ползват! </p>
+        <div class="groups-grid">
+            <div class="group-card" *ngFor="let item of groupStandings" [attr.data-testid]="'home-standings-group-' + item.group">
+                <div class="group-card-header">
+                    <h3 class="group-title">
+                        <a class="group-title-link" [routerLink]="['/catalog', 1, 'standings']" [queryParams]="{ f: item.group, w: weeks }" [jhiTranslate]="item.translateKey">
+                            Група {{item.group}}
+                        </a>
+                    </h3>
+                </div>
 
-        <p>За въпроси и проблеми ни пишете на <a href="mailto:arena-olimpiici@googlegroups.com">arena-olimpiici@googlegroups.com</a>.</p>
+                <div class="group-card-body">
+                    <div class="group-loading" *ngIf="item.loading">
+                        <mat-spinner [diameter]="28"></mat-spinner>
+                    </div>
 
-    </div>
+                    <div class="group-empty" *ngIf="!item.loading && item.error" jhiTranslate="home.standings.error">
+                        Грешка при зареждане.
+                    </div>
+
+                    <div class="group-empty" *ngIf="!item.loading && !item.error && item.entries.length === 0" jhiTranslate="home.standings.empty">
+                        Няма резултати за последния месец.
+                    </div>
+
+                    <table class="group-table" *ngIf="!item.loading && !item.error && item.entries.length > 0">
+                        <tbody>
+                            <tr *ngFor="let entry of item.entries; let i = index" [class.top-three]="i < 3">
+                                <td class="col-rank">
+                                    <span class="rank-pill" [ngClass]="'rank-' + (i + 1)">{{i + 1}}</span>
+                                </td>
+                                <td class="col-user" [title]="getDisplayName(entry)">{{getDisplayName(entry)}}</td>
+                                <td class="col-points">{{entry.points}}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
 </div>
