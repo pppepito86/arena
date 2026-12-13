@@ -88,6 +88,7 @@ public class SubmissionResource {
      */
     @PostMapping("/submissions")
     @Timed
+    @PreAuthorize("hasRole(\"" + AuthoritiesConstants.ADMIN + "\")")
     public ResponseEntity<SubmissionDTO> createSubmission(@RequestBody SubmissionDTO submissionDTO) throws URISyntaxException {
         log.debug("REST request to save Submission : {}", submissionDTO);
         if (submissionDTO.getId() != null) {
