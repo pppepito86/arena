@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { JhiEventManager, JhiAlertService } from 'ng-jhipster';
 
 import { ITag } from 'app/shared/model/tag.model';
+import { matchesTag } from 'app/shared/util/tag-match';
 import { AccountService } from 'app/core';
 import { TagService } from './tag.service';
 
@@ -49,6 +50,10 @@ export class TagComponent implements OnInit, OnDestroy {
 
     trackId(index: number, item: ITag) {
         return item.id;
+    }
+
+    matchesSearch(tag: ITag): boolean {
+        return matchesTag(this.searchText, tag);
     }
 
     registerChangeInTags() {

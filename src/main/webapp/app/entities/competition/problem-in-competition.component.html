@@ -86,7 +86,8 @@
                                 minimumTextLength="2"
                                 [autocompleteItems]='autocompleteTags'
                                 [identifyBy]="'id'"
-                                [displayBy]="'title'">
+                                [displayBy]="'title'"
+                                [matchingFn]="tagMatchingFn">
                         </tag-input-dropdown>
                     </tag-input>
                 </div>

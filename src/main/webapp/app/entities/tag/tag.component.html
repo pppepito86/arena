@@ -28,7 +28,7 @@
             <tbody>
             <ng-container *ngFor="let tag of tags ;trackBy: trackId">
             
-            <ng-container *ngIf="tag.title.toLowerCase().includes(searchText.toLowerCase())">
+            <ng-container *ngIf="matchesSearch(tag)">
                 <!-- Row if NOT admin -->
                 <tr *jhiHasNotAuthority="'ROLE_ADMIN'" data-testid="tag-row">
                     <td><a [routerLink]="['/tag', tag.id, 'view' ]">{{tag.title}}</a></td>
@@ -67,6 +67,7 @@
                         </div>
                     </td>
                 </tr>
+            </ng-container>
             </ng-container>
             </tbody>
         </table>

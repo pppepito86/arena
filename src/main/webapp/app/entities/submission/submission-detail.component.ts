@@ -11,6 +11,7 @@ import { ICompetitionProblem } from '../../shared/model/competition-problem.mode
 import { JhiAlertService } from 'ng-jhipster';
 import { ITag } from '../../shared/model/tag.model';
 import { TagService } from '../tag';
+import { matchesTag } from 'app/shared/util/tag-match';
 
 @Component({
     styleUrls: ['./submission-detail.css'],
@@ -33,6 +34,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
     isZip = false;
     tags = [];
     autocompleteTags: ITag[] = [];
+    tagMatchingFn = matchesTag;
     tagStatus = 0;
     tagStatusTimeout;
     hasReason = false;

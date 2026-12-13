@@ -15,6 +15,7 @@ import { CompetitionProblemService } from '../competition-problem';
 import { AccountService } from '../../core';
 import { ICompetitionProblem } from '../../shared/model/competition-problem.model';
 import { getPointsColor } from 'app/shared/util/points-color';
+import { matchesTag } from 'app/shared/util/tag-match';
 
 @Component({
     selector: 'jhi-problem-in-competition',
@@ -31,6 +32,7 @@ export class ProblemInCompetitionComponent implements OnInit {
     isZip = false;
     tags = [];
     autocompleteTags: ITag[] = [];
+    tagMatchingFn = matchesTag;
     tagStatus = 0;
     tagStatusTimeout;
 

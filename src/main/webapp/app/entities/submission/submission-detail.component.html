@@ -31,7 +31,8 @@
                                     minimumTextLength="2"
                                     [autocompleteItems]='autocompleteTags'
                                     [identifyBy]="'id'"
-                                    [displayBy]="'title'">
+                                    [displayBy]="'title'"
+                                    [matchingFn]="tagMatchingFn">
                             </tag-input-dropdown>
                         </tag-input>
                     </div>
@@ -60,7 +61,6 @@
                             </span>
                             {{Math.abs(submission.timeInMillis)}} ms
                         </span>
-                    </span>
                     </td>
                     <td>
                         <span>{{submission.uploadDate  | date:'dd MMM y, EEE, HH:mm:ss'}}</span>
