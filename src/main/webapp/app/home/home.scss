@@ -46,16 +46,16 @@ Main page styles
 }
 
 .home-title {
-    font-size: 1.65rem;
-    font-weight: 500;
+    font-size: 2.5rem;
+    font-weight: 300;
     color: #212529;
-    margin: 0 0 4px;
-    line-height: 1.25;
+    margin: 0 0 6px;
+    line-height: 1.2;
 }
 
 .home-subtitle {
     margin: 0;
-    font-size: 0.94rem;
+    font-size: 1rem;
     color: #5c6670;
     line-height: 1.5;
 
@@ -83,8 +83,8 @@ Main page styles
 
     .btn {
         font-weight: 500;
-        font-size: 0.9rem;
-        padding: 0.4rem 0.9rem;
+        font-size: 1rem;
+        padding: 0.45rem 1rem;
         border-radius: 0.25rem;
     }
 
@@ -98,8 +98,8 @@ Main page styles
 }
 
 .home-section-title {
-    font-size: 1.2rem;
-    font-weight: 500;
+    font-size: 1.75rem;
+    font-weight: 300;
     color: #212529;
     margin: 0;
 }
@@ -110,7 +110,7 @@ Main page styles
     gap: 12px;
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1399px) {
     .groups-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -149,7 +149,7 @@ Main page styles
 
 .group-title {
     margin: 0;
-    font-size: 0.96rem;
+    font-size: 1.15rem;
     font-weight: 600;
     color: #2c353d;
     white-space: nowrap;
@@ -179,7 +179,7 @@ Main page styles
     justify-content: center;
     padding: 28px 12px;
     color: #868e96;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
     text-align: center;
     flex: 1;
 }
@@ -188,7 +188,7 @@ Main page styles
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    font-size: 0.86rem;
+    font-size: 1rem;
 
     tbody tr {
         border-bottom: 1px solid #f1f3f5;
@@ -208,14 +208,14 @@ Main page styles
     }
 
     td {
-        padding: 7px 5px;
+        padding: 8px 5px;
         vertical-align: middle;
     }
 
     .col-rank {
-        width: 32px;
+        width: 36px;
         padding-left: 8px;
-        padding-right: 3px;
+        padding-right: 4px;
         text-align: center;
     }
 
@@ -227,7 +227,7 @@ Main page styles
     }
 
     .col-points {
-        width: 48px;
+        width: 54px;
         padding-right: 10px;
         text-align: right;
         font-weight: 600;
@@ -240,10 +240,10 @@ Main page styles
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 21px;
-    height: 21px;
+    min-width: 24px;
+    height: 24px;
     border-radius: 50%;
-    font-size: 0.76rem;
+    font-size: 0.85rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: #6c757d;
