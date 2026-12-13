@@ -40,8 +40,9 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
         + " where submission.verdict='' and submission.user.id != 4") // Empty verdict and not author solution
     List<Submission> findBadSubmissions();
 
-    @Query("select submission.uploadDate from Submission submission")
-    List<ZonedDateTime> findAllUploadDates();
+    @Query("select submission.uploadDate from Submission submission"
+        + " where submission.uploadDate >= :since")
+    List<ZonedDateTime> findUploadDatesSince(@Param("since") ZonedDateTime since);
 
     @Query(
         value =

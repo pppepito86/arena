@@ -112,19 +112,14 @@ public class StatsResource {
     private Metric collectSubmissionsStats() {
         Metric m = new Metric();
         m.total = submissionRepository.count();
-        List<ZonedDateTime> submissions = submissionRepository.findAllUploadDates(); //Sort.by(Sort.Direction.ASC, "uploadDate"));
 
-        Function<ZonedDateTime, Instant> getTime = s -> {
-            ZonedDateTime uploadDate = s;//(ZonedDateTime) s[0];
-            if (uploadDate != null) return uploadDate.toInstant();
-            else return null; //ZonedDateTime.now().minus(Period.ofYears(50)).toInstant();
-        };
+        List<PeriodDelta> dailyPeriods = getPeriodsOfDays(20);
+        List<PeriodDelta> monthlyPeriods = getPeriodsOfMonths(24);
+        ZonedDateTime earliest = monthlyPeriods.get(monthlyPeriods.size() - 1).timestamp;
+        List<ZonedDateTime> submissions = submissionRepository.findUploadDatesSince(earliest);
 
-        m.periods.add(
-        		collectStats(submissions, getTime, getPeriodsOfDays(20)));
-
-        m.periods.add(
-        		collectStats(submissions, getTime, getPeriodsOfMonths(24)));
+        m.periods.add(collectStats(submissions, ZonedDateTime::toInstant, dailyPeriods));
+        m.periods.add(collectStats(submissions, ZonedDateTime::toInstant, monthlyPeriods));
         return m;
     }
 
@@ -229,24 +224,29 @@ public class StatsResource {
     private static <T> List<PeriodDelta> collectStats(List<T> entities,
     		Function<T, Instant> getTime,
     		List<PeriodDelta> periods) {
-        PeriodDelta currPeriod = periods.get(0);
-        int currPeriodIdx = 0;
+        if (periods.isEmpty()) {
+            return periods;
+        }
+        Instant[] periodStarts = new Instant[periods.size()];
+        for (int i = 0; i < periods.size(); i++) {
+            periodStarts[i] = periods.get(i).timestamp.toInstant();
+        }
+        Instant oldest = periodStarts[periodStarts.length - 1];
 
-        out:
-        for (int i = entities.size() - 1; i >= 0; i--) {
-            T entity = entities.get(i);
-            Instant time = getTime.apply(entity);
-            if (time == null) {
+        for (T entity : entities) {
+            if (entity == null) {
                 continue;
             }
-            while (time.isBefore(currPeriod.timestamp.toInstant())) {
-                currPeriodIdx++;
-                if (currPeriodIdx >= periods.size()) {
-                    break out;
-                }
-                currPeriod = periods.get(currPeriodIdx);
+            Instant time = getTime.apply(entity);
+            if (time == null || time.isBefore(oldest)) {
+                continue;
             }
-            currPeriod.delta++;
+            for (int p = 0; p < periodStarts.length; p++) {
+                if (!time.isBefore(periodStarts[p])) {
+                    periods.get(p).delta++;
+                    break;
+                }
+            }
         }
         return periods;
     }
