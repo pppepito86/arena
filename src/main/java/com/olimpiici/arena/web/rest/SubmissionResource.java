@@ -241,6 +241,7 @@ public class SubmissionResource {
 
     @PostMapping("/submissions/{id}/rejudge")
     @Timed
+    @PreAuthorize("hasRole(\"" + AuthoritiesConstants.ADMIN + "\")")
     public ResponseEntity rejudge(@PathVariable Long id)
     		throws URISyntaxException {
         log.debug("REST rejudging: {} {}", id);

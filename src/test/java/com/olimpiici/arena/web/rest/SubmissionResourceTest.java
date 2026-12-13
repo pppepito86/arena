@@ -19,4 +19,12 @@ public class SubmissionResourceTest {
         assertThat(preAuthorize).isNotNull();
         assertThat(preAuthorize.value()).contains(AuthoritiesConstants.ADMIN);
     }
+
+    @Test
+    public void testRejudgeRequiresAdminRole() throws Exception {
+        Method method = SubmissionResource.class.getMethod("rejudge", Long.class);
+        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
+        assertThat(preAuthorize).isNotNull();
+        assertThat(preAuthorize.value()).contains(AuthoritiesConstants.ADMIN);
+    }
 }
