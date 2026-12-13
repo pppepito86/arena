@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
+import { AccountService } from 'app/core';
 import { ISubmission } from 'app/shared/model/submission.model';
 import { launchConfetti } from 'app/shared/util/confetti';
 import { SubmissionService } from './submission.service';
@@ -17,6 +18,7 @@ import { TagService } from '../tag';
     templateUrl: './submission-detail.component.html'
 })
 export class SubmissionDetailComponent implements OnInit, OnDestroy {
+    currentAccount: any;
     submission: ISubmission;
     refreshIntervalMs = 2000;
     refreshInterval: any;
@@ -38,6 +40,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
 
     constructor(
         protected activatedRoute: ActivatedRoute,
+        private accountService: AccountService,
         private submissionService: SubmissionService,
         private tagService: TagService,
         private competitionProblemService: CompetitionProblemService,
@@ -45,6 +48,10 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
     ) {}
 
     ngOnInit() {
+        this.accountService.identity().then(account => {
+            this.currentAccount = account;
+        });
+
         this.securityKey = this.activatedRoute.snapshot.queryParams['securityKey'];
         if (this.securityKey === undefined) {
             this.securityKey = '';
@@ -102,7 +109,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
             );
 
         this.submissionService
-            .getTags(this.submissionId)
+            .getTags(this.submissionId, this.securityKey)
             .subscribe(
                 (res: HttpResponse<ITag[]>) => (this.tags = res.body),
                 error => this.jhiAlertService.error(error.message, null, null)
@@ -171,6 +178,16 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
 
     previousState() {
         window.history.back();
+    }
+
+    canEditTags(): boolean {
+        if (!this.submission || this.submission.points !== 100) {
+            return false;
+        }
+        if (this.accountService.hasAnyAuthority(['ROLE_ADMIN'])) {
+            return true;
+        }
+        return this.currentAccount != null && this.currentAccount.id != null && this.currentAccount.id === this.submission.userId;
     }
 
     onTagsChanged() {

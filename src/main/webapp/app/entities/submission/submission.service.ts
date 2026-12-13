@@ -85,9 +85,12 @@ export class SubmissionService {
         return this.http.delete<any>(`${this.resourceUrl}/${id}`, { observe: 'response' });
     }
 
-    getTags(submissionId: number): Observable<HttpResponse<ITag[]>> {
+    getTags(submissionId: number, securityKey = ''): Observable<HttpResponse<ITag[]>> {
         const url = `${this.resourceUrl}/${submissionId}/tags`;
-        return this.http.get<ITag[]>(url, { observe: 'response' });
+        return this.http.get<ITag[]>(url, {
+            params: securityKey ? { securityKey } : {},
+            observe: 'response'
+        });
     }
 
     updateTags(submissionId: number, tags: ITag[]): Observable<HttpResponse<any>> {

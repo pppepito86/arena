@@ -233,6 +233,13 @@ public class SubmissionService {
 				.map(submissionMapper::toDto);
 	}
 
+    @Transactional(readOnly = true)
+    public Optional<SubmissionDTO> findOneMetadata(Long id) {
+        log.debug("Request to get Submission metadata : {}", id);
+        return submissionRepository.findById(id)
+            .map(submissionMapper::toDto);
+    }
+
     /**
      * Get one submission by id.
      *

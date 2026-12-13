@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.commons.io.FileUtils;
@@ -166,24 +167,12 @@ public class SubmissionResource {
     		@RequestParam(value = "securityKey", defaultValue = "") String securityKey) {
         log.debug("REST request to get Submission : {} with security key {} ", id, securityKey);
 
-        boolean isAdmin = SecurityUtils.isCurrentUserInRole(AuthoritiesConstants.ADMIN);
-
-        User user =
-    			userRepository.findOneByLogin(SecurityUtils.getCurrentUserLogin().get()).get();
         Optional<SubmissionDTO> submissionDTO = submissionService.findOne(id);
         if (!submissionDTO.isPresent()) {
-        	ResponseUtil.wrapOrNotFound(submissionDTO);
+        	return ResponseUtil.wrapOrNotFound(submissionDTO);
         }
 
-        boolean isSubmissionAuthor = submissionDTO.get().getUserId().equals(user.getId());
-        boolean goodSecurityCode;
-        if (submissionDTO.get().getSecurityKey() == null) {
-        	goodSecurityCode = false;
-        } else {
-        	goodSecurityCode = submissionDTO.get().getSecurityKey().equals(securityKey);
-        }
-
-        if (isAdmin || isSubmissionAuthor || goodSecurityCode) {
+        if (canViewSubmission(submissionDTO.get(), securityKey)) {
         	return ResponseUtil.wrapOrNotFound(submissionDTO);
         } else {
         	return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -196,17 +185,11 @@ public class SubmissionResource {
     		@RequestParam(value = "securityKey", defaultValue = "") String securityKey) throws IOException {
         log.debug("REST request to get Submission : {} with security key {} ", id, securityKey);
 
-        Optional<SubmissionDTO> submissionDTO = submissionService.findOne(id);
-        boolean isAdmin = SecurityUtils.isCurrentUserInRole(AuthoritiesConstants.ADMIN);
-        User user =
-    			userRepository.findOneByLogin(SecurityUtils.getCurrentUserLogin().get()).get();
+        Optional<SubmissionDTO> submissionDTO = submissionService.findOneMetadata(id);
         if (!submissionDTO.isPresent()) {
             return ResponseEntity.notFound().build();
         }
-        boolean isSubmissionAuthor = submissionDTO.get().getUserId().equals(user.getId());
-        boolean goodSecurityCode = submissionDTO.get().getSecurityKey() != null
-                && submissionDTO.get().getSecurityKey().equals(securityKey);
-        if (!(isAdmin || isSubmissionAuthor || goodSecurityCode)) {
+        if (!canViewSubmission(submissionDTO.get(), securityKey)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
@@ -251,19 +234,55 @@ public class SubmissionResource {
 
     @PostMapping("/submissions/{id}/tags")
     @Timed
-    public ResponseEntity updateTags(@PathVariable Long id, @RequestBody List<TagDTO> tags)
+    public ResponseEntity<Void> updateTags(@PathVariable Long id, @RequestBody List<TagDTO> tags)
     		throws URISyntaxException {
         log.debug("REST updating tags for: {} {}", id, tags);
+        Optional<SubmissionDTO> submissionDTO = submissionService.findOneMetadata(id);
+        if (!submissionDTO.isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+        boolean isAdmin = SecurityUtils.isCurrentUserInRole(AuthoritiesConstants.ADMIN);
+        if (!isAdmin && !(Integer.valueOf(100).equals(submissionDTO.get().getPoints())
+                && isSubmissionAuthor(submissionDTO.get()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         submissionService.updateTags(id, tags);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/submissions/{id}/tags")
     @Timed
-    public List<TagDTO> getTags(@PathVariable Long id)
+    public ResponseEntity<List<TagDTO>> getTags(@PathVariable Long id,
+    		@RequestParam(value = "securityKey", defaultValue = "") String securityKey)
     		throws URISyntaxException {
         log.debug("REST getting tags for: {}", id);
-        return submissionService.findTags(id);
+        Optional<SubmissionDTO> submissionDTO = submissionService.findOneMetadata(id);
+        if (!submissionDTO.isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!canViewSubmission(submissionDTO.get(), securityKey)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(submissionService.findTags(id));
+    }
+
+    private boolean isSubmissionAuthor(SubmissionDTO submission) {
+        return SecurityUtils.getCurrentUserLogin()
+                .flatMap(userRepository::findOneByLogin)
+                .map(user -> Objects.equals(submission.getUserId(), user.getId()))
+                .orElse(false);
+    }
+
+    private boolean canViewSubmission(SubmissionDTO submission, String securityKey) {
+        if (SecurityUtils.isCurrentUserInRole(AuthoritiesConstants.ADMIN)) {
+            return true;
+        }
+        if (submission.getSecurityKey() != null
+                && !submission.getSecurityKey().isEmpty()
+                && submission.getSecurityKey().equals(securityKey)) {
+            return true;
+        }
+        return isSubmissionAuthor(submission);
     }
 
 }

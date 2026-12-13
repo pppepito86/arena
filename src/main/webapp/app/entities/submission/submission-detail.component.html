@@ -9,7 +9,7 @@
                    *ngIf="!isJudged(submission)" jhiTranslate="arenaApp.submission.judging_warning">
             </div>
             <div *ngIf="true">
-                <div *ngIf="submission?.points === 100">
+                <div *ngIf="canEditTags()">
                     <div class="col-12">
                         <label> <b><span jhiTranslate="arenaApp.submission.pleaseTag">Tag your solution: </span></b></label>
                         <span [ngSwitch]="tagStatus">

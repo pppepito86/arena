@@ -29,6 +29,7 @@ import com.olimpiici.arena.service.dto.TagDTO;
 import com.olimpiici.arena.service.mapper.ProblemMapper;
 import com.olimpiici.arena.service.mapper.SubmissionMapper;
 import com.olimpiici.arena.service.mapper.TagMapper;
+import com.olimpiici.arena.web.rest.errors.BadRequestAlertException;
 
 /**
  * Service ementation for managing Tag.
@@ -163,17 +164,26 @@ public class TagService {
 
 
 	public Tag findOrCreateNew(TagDTO dto) {
+		if (dto == null) {
+			throw new BadRequestAlertException("Tag must not be null", "tag", "tagnull");
+		}
 		if (dto.getId() == null) {
-			Optional<Tag> res = tagRepository.findOneByTitle(dto.getTitle().trim());
+			String title = dto.getTitle() != null ? dto.getTitle().trim() : "";
+			if (title.isEmpty()) {
+				throw new BadRequestAlertException("Tag title must not be empty", "tag", "titleempty");
+			}
+			Optional<Tag> res = tagRepository.findOneByTitle(title);
 			if (res.isPresent()) {
 				return res.get();
 			} else {
-				Tag tag = tagMapper.toEntity(dto);
-				tag = tagRepository.save(tag);
-				return tag;
+				Tag tag = new Tag();
+				tag.setTitle(title);
+				tag.setVisible(false);
+				return tagRepository.save(tag);
 			}
 		} else {
-			return tagRepository.findById(dto.getId()).get();
+			return tagRepository.findById(dto.getId())
+					.orElseThrow(() -> new BadRequestAlertException("Tag not found", "tag", "idnotfound"));
 		}
 	}
 
@@ -188,8 +198,10 @@ public class TagService {
 
 		final TagCollection finalCollection = collection; // needed by map()
 
-    	List<TagCollectionTag> newTCT = newTags.stream()
-    		.map(dto -> findOrCreateNew(dto))
+		List<TagDTO> safeTags = newTags != null ? newTags : new ArrayList<>();
+    	List<TagCollectionTag> newTCT = safeTags.stream()
+    		.map(this::findOrCreateNew)
+    		.distinct()
     		.map(tag -> new TagCollectionTag()
     				.collection(finalCollection)
     				.tag(tag))
