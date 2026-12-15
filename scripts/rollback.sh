@@ -6,6 +6,9 @@
 #   scripts/rollback.sh ~/arena/releases/arena-2026-08-27-231500.war
 set -e
 
+# Set UTF-8 locale
+export LANG=C.UTF-8
+
 RELEASES=~/arena/releases
 
 war="$1"
