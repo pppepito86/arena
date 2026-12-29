@@ -51,6 +51,11 @@ spring:
                 implicit-strategy: org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy
     messages:
         basename: i18n/messages
+    mail:
+        properties.mail.smtp:
+            connectiontimeout: 10000
+            timeout: 10000
+            writetimeout: 10000
     mvc:
         favicon:
             enabled: false
