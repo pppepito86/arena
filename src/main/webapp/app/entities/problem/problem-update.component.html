@@ -145,41 +145,5 @@
                 No problem ZIP uploaded yet.
             </small>
         </div>
-
-        <div class="mt-4" *ngIf="problem.id !== undefined" data-testid="problem-history">
-            <hr>
-            <h4 jhiTranslate="arenaApp.problem.history.title">History</h4>
-            <div class="table-responsive" *ngIf="history.length > 0">
-                <table class="table table-sm table-striped">
-                    <thead>
-                    <tr>
-                        <th jhiTranslate="adminAuditLog.table.date">Date</th>
-                        <th jhiTranslate="adminAuditLog.table.admin">Admin</th>
-                        <th jhiTranslate="adminAuditLog.table.action">Action</th>
-                        <th jhiTranslate="adminAuditLog.table.changes">Changes</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr *ngFor="let item of history" data-testid="problem-history-row">
-                        <td><span>{{item.entry.performedDate | date:'medium'}}</span></td>
-                        <td><small>{{item.entry.adminLogin}}</small></td>
-                        <td><span class="badge badge-info">{{item.entry.action}}</span></td>
-                        <td class="break">
-                            <div *ngFor="let change of item.changes">
-                                <small>{{change.field}}:</small>
-                                <span class="text-muted">{{change.old === null ? '—' : change.old}}</span>
-                                &rarr;
-                                <strong>{{change.new === null ? '—' : change.new}}</strong>
-                            </div>
-                            <small class="text-muted" *ngIf="item.note">{{item.note}}</small>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-            <p class="text-muted small" *ngIf="historyLoaded && history.length === 0" jhiTranslate="arenaApp.problem.history.empty">
-                No history recorded yet.
-            </p>
-        </div>
     </div>
 </div>

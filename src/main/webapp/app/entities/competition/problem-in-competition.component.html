@@ -59,7 +59,13 @@
                         Autoset Time Limit
                         </span>
                     </button>
-                    
+
+                    <button class="btn" [routerLink]="['/problem', problem.id, 'history']" data-testid="problem-history-btn">
+                        <span jhiTranslate="arenaApp.problem.history.title">
+                            History
+                        </span>
+                    </button>
+
                     <button class="btn" [routerLink] = "['/problem', problem.id, 'edit']">
                         <span jhiTranslate="entity.action.edit">
                             Edit

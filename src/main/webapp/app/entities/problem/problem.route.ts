@@ -9,6 +9,7 @@ import { Problem } from 'app/shared/model/problem.model';
 import { ProblemService } from './problem.service';
 import { ProblemComponent } from './problem.component';
 import { ProblemDetailComponent } from './problem-detail.component';
+import { ProblemHistoryComponent } from './problem-history.component';
 import { ProblemUpdateComponent } from './problem-update.component';
 import { ProblemDeletePopupComponent } from './problem-delete-dialog.component';
 import { IProblem } from 'app/shared/model/problem.model';
@@ -76,6 +77,18 @@ export const problemRoute: Routes = [
         data: {
             authorities: ['ROLE_ADMIN'],
             pageTitle: 'arenaApp.problem.home.title'
+        },
+        canActivate: [UserRouteAccessService]
+    },
+    {
+        path: 'problem/:id/history',
+        component: ProblemHistoryComponent,
+        resolve: {
+            problem: ProblemResolve
+        },
+        data: {
+            authorities: ['ROLE_ADMIN'],
+            pageTitle: 'arenaApp.problem.history.title'
         },
         canActivate: [UserRouteAccessService]
     }

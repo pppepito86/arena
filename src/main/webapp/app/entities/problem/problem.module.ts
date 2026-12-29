@@ -5,6 +5,7 @@ import { ArenaSharedModule } from 'app/shared';
 import {
     ProblemComponent,
     ProblemDetailComponent,
+    ProblemHistoryComponent,
     ProblemUpdateComponent,
     ProblemDeletePopupComponent,
     ProblemDeleteDialogComponent,
@@ -19,6 +20,7 @@ const ENTITY_STATES = [...problemRoute, ...problemPopupRoute];
     declarations: [
         ProblemComponent,
         ProblemDetailComponent,
+        ProblemHistoryComponent,
         ProblemUpdateComponent,
         ProblemDeleteDialogComponent,
         ProblemDeletePopupComponent
