@@ -134,6 +134,19 @@ public class AdminAuditLogResourceTest {
         verify(competitionProblemRepository, never()).findProblemRouteIds(any());
     }
 
+    @Test
+    public void getForProblem_ReturnsProblemEntriesOrderedNewestFirst() {
+        AdminAuditLog entry = auditEntry(10L, 7L, "marin", "problem.update",
+            AdminAuditService.ENTITY_PROBLEM, 2631L, "button", null, ZonedDateTime.now());
+        when(adminAuditLogRepository.findByEntityTypeAndEntityIdOrderByPerformedDateDescIdDesc(
+            AdminAuditService.ENTITY_PROBLEM, 2631L))
+            .thenReturn(Collections.singletonList(entry));
+
+        List<AdminAuditLog> result = resource.getForProblem(2631L);
+
+        assertThat(result).containsExactly(entry);
+    }
+
     private static AdminAuditLog auditEntry(Long id, Long adminId, String adminLogin, String action,
             String entityType, Long entityId, String label, String details, ZonedDateTime performedDate) {
         AdminAuditLog entry = new AdminAuditLog();

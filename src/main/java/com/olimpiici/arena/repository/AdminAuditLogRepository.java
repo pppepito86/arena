@@ -39,4 +39,6 @@ public interface AdminAuditLogRepository extends JpaRepository<AdminAuditLog, Lo
         + "where l.entityId is not null and l.entityType in ('problem', 'competition') "
         + "group by l.entityType, l.entityId")
     List<Object[]> findLatestAuditDates();
+
+    List<AdminAuditLog> findByEntityTypeAndEntityIdOrderByPerformedDateDescIdDesc(String entityType, Long entityId);
 }

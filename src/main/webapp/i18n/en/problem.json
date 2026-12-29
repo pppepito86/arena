@@ -32,7 +32,11 @@
             "uploadHint": "INFOS and BOS problem ZIP archives are supported directly (no need to repackage).",
             "competition": "Competition",
             "year": "Year",
-            "group": "Group"
+            "group": "Group",
+            "history": {
+                "title": "History",
+                "empty": "No history recorded yet."
+            }
         }
     }
 }

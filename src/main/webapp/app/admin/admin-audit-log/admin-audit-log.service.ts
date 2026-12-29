@@ -27,4 +27,8 @@ export class AdminAuditLogService {
     admins(): Observable<string[]> {
         return this.http.get<string[]>(`${this.resourceUrl}/admins`);
     }
+
+    forProblem(problemId: number): Observable<AdminAuditLog[]> {
+        return this.http.get<AdminAuditLog[]>(`${this.resourceUrl}/problem/${problemId}`);
+    }
 }

@@ -11,6 +11,19 @@ export interface IAuditDetails {
     changes?: IFieldChange[];
 }
 
+export function parseAuditDetails(details?: string): IAuditDetails {
+    if (!details) {
+        return {};
+    }
+    try {
+        const parsed = JSON.parse(details);
+        return parsed && typeof parsed === 'object' ? parsed : { note: details };
+    } catch (e) {
+        // A row written by an older version, or hand-edited in the database.
+        return { note: details };
+    }
+}
+
 export class AdminAuditLog {
     constructor(
         public id?: number,

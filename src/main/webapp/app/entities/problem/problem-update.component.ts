@@ -9,6 +9,14 @@ import { IProblemPackageInfo } from 'app/shared/model/problem-package-info.model
 import { ProblemService } from './problem.service';
 import { ITagCollection } from 'app/shared/model/tag-collection.model';
 import { TagCollectionService } from 'app/entities/tag-collection';
+import { AdminAuditLog, IFieldChange, parseAuditDetails } from 'app/admin/admin-audit-log/admin-audit-log.model';
+import { AdminAuditLogService } from 'app/admin/admin-audit-log/admin-audit-log.service';
+
+export interface IProblemHistoryEntry {
+    entry: AdminAuditLog;
+    changes: IFieldChange[];
+    note?: string;
+}
 
 @Component({
     selector: 'jhi-problem-update',
@@ -21,13 +29,17 @@ export class ProblemUpdateComponent implements OnInit {
     fileUploadStatus: string;
     editableLimits = true;
     packageInfo: IProblemPackageInfo = null;
+    history: IProblemHistoryEntry[] = [];
+    historyLoaded = false;
     statementCacheBuster = Date.now();
     private packageInfoRequestSeq = 0;
+    private historyRequestSeq = 0;
 
     constructor(
         protected jhiAlertService: JhiAlertService,
         protected problemService: ProblemService,
         protected tagCollectionService: TagCollectionService,
+        protected adminAuditLogService: AdminAuditLogService,
         protected activatedRoute: ActivatedRoute
     ) {}
 
@@ -35,13 +47,31 @@ export class ProblemUpdateComponent implements OnInit {
         this.isSaving = false;
         this.activatedRoute.data.subscribe(({ problem }) => {
             this.problem = problem;
+            this.history = [];
+            this.historyLoaded = false;
+            this.historyRequestSeq++;
             if (this.problem && this.problem.id !== undefined) {
                 this.loadPackageInfo(this.problem.id);
+                this.loadHistory(this.problem.id);
             }
         });
         this.activatedRoute.queryParams.subscribe(params => {
             this.editableLimits =
                 params.editableLimits === undefined || !['0', 'false'].includes(String(params.editableLimits).toLowerCase());
+        });
+    }
+
+    protected loadHistory(problemId: number) {
+        const reqSeq = ++this.historyRequestSeq;
+        this.adminAuditLogService.forProblem(problemId).subscribe(entries => {
+            if (reqSeq !== this.historyRequestSeq) {
+                return;
+            }
+            this.history = (entries || []).map(entry => {
+                const details = parseAuditDetails(entry.details);
+                return { entry, changes: details.changes || [], note: details.note };
+            });
+            this.historyLoaded = true;
         });
     }
 
@@ -130,6 +160,7 @@ export class ProblemUpdateComponent implements OnInit {
                             this.problem.memory = info.memoryMb;
                         }
                     }
+                    this.loadHistory(this.problem.id);
                 },
                 () => {
                     this.isUploading = false;

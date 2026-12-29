@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { JhiParseLinks, JhiAlertService } from 'ng-jhipster';
 
 import { ITEMS_PER_PAGE } from 'app/shared';
-import { AdminAuditLog, IAuditDetails, IFieldChange } from './admin-audit-log.model';
+import { AdminAuditLog, IFieldChange, parseAuditDetails } from './admin-audit-log.model';
 import { AdminAuditLogService } from './admin-audit-log.service';
 
 @Component({
@@ -143,12 +143,11 @@ export class AdminAuditLogComponent implements OnInit, OnDestroy {
     }
 
     changes(entry: AdminAuditLog): IFieldChange[] {
-        const details = this.parseDetails(entry);
-        return details.changes || [];
+        return parseAuditDetails(entry.details).changes || [];
     }
 
     note(entry: AdminAuditLog): string {
-        return this.parseDetails(entry).note;
+        return parseAuditDetails(entry.details).note;
     }
 
     /** The route to the entity an entry is about, or null when there is none. */
@@ -166,18 +165,6 @@ export class AdminAuditLogComponent implements OnInit, OnDestroy {
             return ['/admin/user-management', entry.entityLabel, 'view'];
         }
         return null;
-    }
-
-    private parseDetails(entry: AdminAuditLog): IAuditDetails {
-        if (!entry.details) {
-            return {};
-        }
-        try {
-            return JSON.parse(entry.details);
-        } catch (e) {
-            // A row written by an older version, or hand-edited in the database.
-            return { note: entry.details };
-        }
     }
 
     private onSuccess(data, headers) {
