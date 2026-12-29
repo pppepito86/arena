@@ -40,9 +40,17 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
         + " where submission.verdict='' and submission.user.id != 4") // Empty verdict and not author solution
     List<Submission> findBadSubmissions();
 
-    @Query("select submission.uploadDate from Submission submission"
-        + " where submission.uploadDate >= :since")
-    List<ZonedDateTime> findUploadDatesSince(@Param("since") ZonedDateTime since);
+    @Query("select year(s.uploadDate), month(s.uploadDate), count(s), count(distinct s.user.id) "
+        + "from Submission s "
+        + "where s.uploadDate >= :since "
+        + "group by year(s.uploadDate), month(s.uploadDate)")
+    List<Object[]> findMonthlySubmissionAndUserStatsSince(@Param("since") ZonedDateTime since);
+
+    @Query("select year(s.uploadDate), month(s.uploadDate), day(s.uploadDate), count(s), count(distinct s.user.id) "
+        + "from Submission s "
+        + "where s.uploadDate >= :since "
+        + "group by year(s.uploadDate), month(s.uploadDate), day(s.uploadDate)")
+    List<Object[]> findDailySubmissionAndUserStatsSince(@Param("since") ZonedDateTime since);
 
     @Query(
         value =
@@ -52,17 +60,6 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
         nativeQuery = true
     )
     List<Submission> findSubmissionsInPeriod(Integer fromDaysBack, Integer toDaysBack);
-
-    @Query(
-		value =
-    		" select count(distinct user_id)" +
-    		" from submission" +
-    		" where upload_date is not null" +
-    		" and upload_date >= ?" +
-    		" and upload_date < ?",
-		nativeQuery = true
-	)
-    Integer findNumSubmitters(ZonedDateTime from, ZonedDateTime to);
 
     @Query(
         value =

@@ -98,17 +98,19 @@
 
                 <!-- Data points -->
                 <g class="data-points">
-                    <circle
-                        *ngFor="let pt of points"
-                        class="data-dot"
-                        [class.in-progress-dot]="pt.isInProgress"
-                        [class.active-dot]="hoveredIndex === pt.index"
-                        [attr.cx]="pt.x"
-                        [attr.cy]="pt.y"
-                        [attr.r]="hoveredIndex === pt.index ? 5.5 : (pt.isInProgress ? 3.5 : 2.5)"
-                        [attr.fill]="pt.isInProgress || hoveredIndex === pt.index ? '#ffffff' : color"
-                        [attr.stroke]="color">
-                    </circle>
+                    <ng-container *ngFor="let pt of points">
+                        <circle
+                            *ngIf="points.length <= 40 || pt.isInProgress || hoveredIndex === pt.index"
+                            class="data-dot"
+                            [class.in-progress-dot]="pt.isInProgress"
+                            [class.active-dot]="hoveredIndex === pt.index"
+                            [attr.cx]="pt.x"
+                            [attr.cy]="pt.y"
+                            [attr.r]="hoveredIndex === pt.index ? 5.5 : (pt.isInProgress ? 3.5 : 2.5)"
+                            [attr.fill]="pt.isInProgress || hoveredIndex === pt.index ? '#ffffff' : color"
+                            [attr.stroke]="color">
+                        </circle>
+                    </ng-container>
                 </g>
 
                 <!-- X-axis labels -->

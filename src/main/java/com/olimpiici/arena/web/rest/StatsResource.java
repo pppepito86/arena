@@ -1,13 +1,13 @@
 package com.olimpiici.arena.web.rest;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Period;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -39,6 +39,9 @@ public class StatsResource {
 
     private static final Logger log = LoggerFactory.getLogger(StatsResource.class);
 
+    private static final int DAILY_HISTORY_MONTHS = 5;
+    private static final int MONTHLY_HISTORY_MONTHS = 60;
+
     private final SubmissionRepository submissionRepository;
 
     private final ProblemRepository problemRepository;
@@ -59,10 +62,10 @@ public class StatsResource {
 		long memStart = r.totalMemory() - r.freeMemory();
 		long timeStart = System.nanoTime();
 
+        ZonedDateTime nowUtc = ZonedDateTime.now(ZoneOffset.UTC);
         Stats stats = new Stats();
-        stats.users = collectUserStats();
-        stats.activeUsers = collectActiveUserStats();
-        stats.submissions = collectSubmissionsStats();
+        stats.users = collectUserStats(nowUtc);
+        populateSubmissionAndActiveUserStats(stats, nowUtc);
         stats.problems.total = problemRepository.count();
         stats.problems.submitable = problemRepository.findAll().stream()
             .filter(p -> p.getVersion() != null && p.getVersion() > 0)
@@ -85,42 +88,59 @@ public class StatsResource {
         return collectQueueStats();
     }
 
-    private Metric collectUserStats() {
+    private Metric collectUserStats(ZonedDateTime nowUtc) {
         Metric m = new Metric();
         m.total = userRepository.count();
 
-        List<PeriodDelta> periods = getPeriodsOfMonths(12);
+        List<PeriodDelta> periods = getPeriodsOfMonths(nowUtc, MONTHLY_HISTORY_MONTHS);
         List<User> users = userRepository.findAll();
         collectStats(users, u -> u.getCreatedDate(), periods);
         m.periods.add(periods);
         return m;
     }
 
-    private Metric collectActiveUserStats() {
-    	Metric m = new Metric();
+    private void populateSubmissionAndActiveUserStats(Stats stats, ZonedDateTime nowUtc) {
+        stats.submissions = new Metric();
+        stats.submissions.total = submissionRepository.count();
+        stats.activeUsers = new Metric();
 
-    	BiFunction<ZonedDateTime, ZonedDateTime, Integer> function =
-    			(ZonedDateTime from, ZonedDateTime to) ->
-    					submissionRepository.findNumSubmitters(from, to);
+        ZonedDateTime startOfToday = nowUtc.truncatedTo(ChronoUnit.DAYS);
+        LocalDate today = startOfToday.toLocalDate();
+        int dailyDays = (int) ChronoUnit.DAYS.between(startOfToday.minusMonths(DAILY_HISTORY_MONTHS), startOfToday);
 
-    	m.periods.add(collectStats(function, getPeriodsOfMonths(24)));
-    	m.periods.add(collectStats(function, getPeriodsOfDays(20)));
+        List<PeriodDelta> dailySubmissions = getPeriodsOfDays(startOfToday, dailyDays);
+        List<PeriodDelta> dailyActiveUsers = getPeriodsOfDays(startOfToday, dailyDays);
+        List<PeriodDelta> monthlySubmissions = getPeriodsOfMonths(nowUtc, MONTHLY_HISTORY_MONTHS);
+        List<PeriodDelta> monthlyActiveUsers = getPeriodsOfMonths(nowUtc, MONTHLY_HISTORY_MONTHS);
 
-    	return m;
-    }
+        ZonedDateTime oldestDaily = dailySubmissions.get(dailySubmissions.size() - 1).timestamp;
+        for (Object[] row : submissionRepository.findDailySubmissionAndUserStatsSince(oldestDaily)) {
+            LocalDate day = LocalDate.of(
+                ((Number) row[0]).intValue(),
+                ((Number) row[1]).intValue(),
+                ((Number) row[2]).intValue());
+            long idx = ChronoUnit.DAYS.between(day, today);
+            if (idx >= 0 && idx < dailySubmissions.size()) {
+                dailySubmissions.get((int) idx).delta = ((Number) row[3]).longValue();
+                dailyActiveUsers.get((int) idx).delta = ((Number) row[4]).longValue();
+            }
+        }
 
-    private Metric collectSubmissionsStats() {
-        Metric m = new Metric();
-        m.total = submissionRepository.count();
+        int nowYear = today.getYear();
+        int nowMonth = today.getMonthValue();
+        ZonedDateTime oldestMonthly = monthlySubmissions.get(monthlySubmissions.size() - 1).timestamp;
+        for (Object[] row : submissionRepository.findMonthlySubmissionAndUserStatsSince(oldestMonthly)) {
+            int idx = (nowYear - ((Number) row[0]).intValue()) * 12 + (nowMonth - ((Number) row[1]).intValue());
+            if (idx >= 0 && idx < monthlySubmissions.size()) {
+                monthlySubmissions.get(idx).delta = ((Number) row[2]).longValue();
+                monthlyActiveUsers.get(idx).delta = ((Number) row[3]).longValue();
+            }
+        }
 
-        List<PeriodDelta> dailyPeriods = getPeriodsOfDays(20);
-        List<PeriodDelta> monthlyPeriods = getPeriodsOfMonths(24);
-        ZonedDateTime earliest = monthlyPeriods.get(monthlyPeriods.size() - 1).timestamp;
-        List<ZonedDateTime> submissions = submissionRepository.findUploadDatesSince(earliest);
-
-        m.periods.add(collectStats(submissions, ZonedDateTime::toInstant, dailyPeriods));
-        m.periods.add(collectStats(submissions, ZonedDateTime::toInstant, monthlyPeriods));
-        return m;
+        stats.submissions.periods.add(dailySubmissions);
+        stats.submissions.periods.add(monthlySubmissions);
+        stats.activeUsers.periods.add(monthlyActiveUsers);
+        stats.activeUsers.periods.add(dailyActiveUsers);
     }
 
     private Queue collectQueueStats() {
@@ -188,17 +208,17 @@ public class StatsResource {
 
     /**
      * If today is 12-12-2021 the functions returns periods starting at 01-12-2021,
-     * 01-11-2021, etc up to "last" months ago.
+     * 01-11-2021, etc up to "last" months ago (UTC).
      */
-    private List<PeriodDelta> getPeriodsOfMonths(int last) {
-        List<PeriodDelta> periods = new ArrayList<>();
-        ZonedDateTime beginingOfMonth = ZonedDateTime.now()
+    private List<PeriodDelta> getPeriodsOfMonths(ZonedDateTime nowUtc, int last) {
+        List<PeriodDelta> periods = new ArrayList<>(last + 1);
+        ZonedDateTime beginningOfMonth = nowUtc
             .toLocalDate()
             .withDayOfMonth(1)
-            .atStartOfDay(ZoneId.systemDefault());
+            .atStartOfDay(ZoneOffset.UTC);
 
         for (int i = 0; i <= last; i++) {
-            ZonedDateTime beginning = beginingOfMonth.minus(Period.ofMonths(i));
+            ZonedDateTime beginning = beginningOfMonth.minus(Period.ofMonths(i));
             String name = beginning.getMonth().name().substring(0, 3);
             periods.add(new PeriodDelta(name, beginning));
         }
@@ -206,15 +226,14 @@ public class StatsResource {
     }
 
     /**
-     * Returns a list of periods up to "last" day ago.
+     * Returns a list of periods up to "last" day ago (UTC).
      * The first element is the beginning of the current day.
      */
-    private List<PeriodDelta> getPeriodsOfDays(int last) {
-        List<PeriodDelta> periods = new ArrayList<>();
-        ZonedDateTime beginingOfDay = ZonedDateTime.now().truncatedTo(ChronoUnit.DAYS);
+    private List<PeriodDelta> getPeriodsOfDays(ZonedDateTime beginningOfDay, int last) {
+        List<PeriodDelta> periods = new ArrayList<>(last + 1);
 
         for (int i = 0; i <= last; i++) {
-            ZonedDateTime beginning = beginingOfDay.minus(Period.ofDays(i));
+            ZonedDateTime beginning = beginningOfDay.minus(Period.ofDays(i));
             String name = beginning.getDayOfMonth() + " " + beginning.getMonth().name().substring(0, 3);
             periods.add(new PeriodDelta(name, beginning));
         }
@@ -249,21 +268,5 @@ public class StatsResource {
             }
         }
         return periods;
-    }
-
-    /**
-     * @param getStatsForPeriod function (date from, date to) -> num elements
-     * @param periods
-     */
-    private static List<PeriodDelta> collectStats(
-    		BiFunction<ZonedDateTime, ZonedDateTime, Integer> getStatsForPeriod,
-    		List<PeriodDelta> periods) {
-    	ZonedDateTime to = ZonedDateTime.now();
-    	for (PeriodDelta period : periods) {
-    		ZonedDateTime from = period.timestamp;
-    		period.delta = getStatsForPeriod.apply(from, to);
-    		to = from;
-    	}
-    	return periods;
     }
 }

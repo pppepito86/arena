@@ -533,4 +533,47 @@ public class CompetitionRepositoryIntTest {
         assertThat(rows.get(1)).containsExactly(pWithCanonical.getId(), comp2.getId(), cpSecond.getId(), cpSecond.getId());
         assertThat(rows.get(2)).containsExactly(pNoCanonical.getId(), comp1.getId(), cpFresh.getId(), null);
     }
+
+    @Test
+    public void testSubmissionStatsAggregationQueries_GroupByDayAndMonthAndCountDistinctUsers() {
+        submissionRepository.deleteAll();
+        em.flush();
+
+        ZonedDateTime day1 = ZonedDateTime.of(2025, 3, 15, 10, 0, 0, 0, java.time.ZoneOffset.UTC);
+        ZonedDateTime day1Later = ZonedDateTime.of(2025, 3, 15, 18, 0, 0, 0, java.time.ZoneOffset.UTC);
+        ZonedDateTime day2 = ZonedDateTime.of(2025, 3, 16, 12, 0, 0, 0, java.time.ZoneOffset.UTC);
+        ZonedDateTime earlierMonth = ZonedDateTime.of(2024, 11, 5, 9, 0, 0, 0, java.time.ZoneOffset.UTC);
+
+        // Two submissions by user1 and one by user2 on day1, plus one with null user
+        saveSubmission(user1, cp1, day1);
+        saveSubmission(user1, cp1, day1Later);
+        saveSubmission(user2, cp1, day1Later);
+        saveSubmission(null, cp1, day1Later);
+        // One submission by user1 on day2 (same month as day1)
+        saveSubmission(user1, cp1, day2);
+        // One older submission before cutoff
+        saveSubmission(user3, cp1, earlierMonth);
+        em.flush();
+
+        ZonedDateTime since = ZonedDateTime.of(2025, 3, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC);
+
+        List<Object[]> daily = submissionRepository.findDailySubmissionAndUserStatsSince(since);
+        assertThat(daily).hasSize(2);
+        assertThat(daily)
+            .anySatisfy(row -> assertThat(row).containsExactly(2025, 3, 15, 4L, 2L))
+            .anySatisfy(row -> assertThat(row).containsExactly(2025, 3, 16, 1L, 1L));
+
+        List<Object[]> monthly = submissionRepository.findMonthlySubmissionAndUserStatsSince(since);
+        assertThat(monthly).hasSize(1);
+        assertThat(monthly.get(0)).containsExactly(2025, 3, 5L, 2L);
+    }
+
+    private void saveSubmission(User user, CompetitionProblem cp, ZonedDateTime uploadDate) {
+        Submission s = new Submission();
+        s.setUser(user);
+        s.setCompetitionProblem(cp);
+        s.setUploadDate(uploadDate);
+        s.setVerdict("OK");
+        submissionRepository.save(s);
+    }
 }
