@@ -7,7 +7,7 @@ import { JhiEventManager, JhiParseLinks, JhiAlertService } from 'ng-jhipster';
 import { ICompetition } from 'app/shared/model/competition.model';
 import { AccountService } from 'app/core';
 
-import { ITEMS_PER_PAGE } from 'app/shared';
+import { NUM_FETCH_ITEMS } from 'app/shared';
 import { CompetitionService } from './competition.service';
 import { CompetitionProblemService } from '../competition-problem/competition-problem.service';
 import { getPointsColor } from 'app/shared/util/points-color';
@@ -49,7 +49,7 @@ export class CompetitionChildrenComponent implements OnInit, OnDestroy {
         this.router.routeReuseStrategy.shouldReuseRoute = function() {
             return false;
         };
-        this.itemsPerPage = ITEMS_PER_PAGE;
+        this.itemsPerPage = NUM_FETCH_ITEMS;
         this.routeData = this.activatedRoute.data.subscribe(data => {
             this.parentCompetition = data.parentCompetition;
             this.page = data.pagingParams.page;
