@@ -19,6 +19,15 @@
                 "userexists": "<strong>Login name already registered!</strong> Please choose another one.",
                 "emailexists": "<strong>Email is already in use!</strong> Please choose another one."
             }
+        },
+        "resend": {
+            "toggle": "Already registered and didn't receive the activation email?",
+            "button": "Resend activation email",
+            "messages": {
+                "success": "If an unactivated account exists for that email, a new activation email has been sent. Please check your inbox and spam folder.",
+                "throttled": "Please wait a minute before requesting another activation email.",
+                "error": "Could not resend activation email. Please try again later."
+            }
         }
     }
 }

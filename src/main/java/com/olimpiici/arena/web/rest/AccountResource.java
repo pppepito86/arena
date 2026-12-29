@@ -1,6 +1,12 @@
 package com.olimpiici.arena.web.rest;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
@@ -8,6 +14,7 @@ import javax.validation.Valid;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,8 +39,10 @@ import com.olimpiici.arena.web.rest.errors.InternalServerErrorException;
 import com.olimpiici.arena.web.rest.errors.InvalidActivationKeyException;
 import com.olimpiici.arena.web.rest.errors.InvalidPasswordException;
 import com.olimpiici.arena.web.rest.errors.LoginAlreadyUsedException;
+import com.olimpiici.arena.web.rest.errors.TooManyRequestsException;
 import com.olimpiici.arena.web.rest.vm.KeyAndPasswordVM;
 import com.olimpiici.arena.web.rest.vm.ManagedUserVM;
+import com.olimpiici.arena.web.rest.vm.ResendActivationVM;
 
 /**
  * REST controller for managing the current user's account.
@@ -41,6 +50,13 @@ import com.olimpiici.arena.web.rest.vm.ManagedUserVM;
 @RestController
 @RequestMapping("/api")
 public class AccountResource {
+
+    static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
+    static final int MAX_RESENDS_PER_IP_PER_WINDOW = 30;
+    private static final Duration PRUNE_INTERVAL = Duration.ofSeconds(30);
+    private static final int COOLDOWN_PRUNE_THRESHOLD = 1000;
+    private static final int MAX_COOLDOWN_ENTRIES = 10000;
+    private static final int MAX_IP_LENGTH = 64;
 
     private final Logger log = LoggerFactory.getLogger(AccountResource.class);
 
@@ -50,11 +66,32 @@ public class AccountResource {
 
     private final MailService mailService;
 
-    public AccountResource(UserRepository userRepository, UserService userService, MailService mailService) {
+    private final Clock clock;
 
+    private final ConcurrentHashMap<String, Instant> resendCooldowns = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, IpWindow> resendIpWindows = new ConcurrentHashMap<>();
+    private final AtomicReference<Instant> lastPruneTime = new AtomicReference<>(Instant.EPOCH);
+
+    private static final class IpWindow {
+        final Instant windowStart;
+        final int count;
+
+        IpWindow(Instant windowStart, int count) {
+            this.windowStart = windowStart;
+            this.count = count;
+        }
+    }
+
+    @Autowired
+    public AccountResource(UserRepository userRepository, UserService userService, MailService mailService) {
+        this(userRepository, userService, mailService, Clock.systemUTC());
+    }
+
+    AccountResource(UserRepository userRepository, UserService userService, MailService mailService, Clock clock) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.mailService = mailService;
+        this.clock = clock;
     }
 
     /**
@@ -74,6 +111,104 @@ public class AccountResource {
         }
         User user = userService.registerUser(managedUserVM, managedUserVM.getPassword());
         mailService.sendActivationEmail(user);
+    }
+
+    /**
+     * POST  /register/resend-activation : resend the activation email for an unactivated account,
+     * reusing its existing activation key. Always returns 200 OK (unless rate-limited) to avoid
+     * disclosing whether an email is registered.
+     *
+     * @param resendActivationVM the email to resend activation for
+     * @param request the HTTP request (used for per-IP rate limiting)
+     * @throws TooManyRequestsException 429 (Too Many Requests) if called again within the cooldown window
+     */
+    @PostMapping("/register/resend-activation")
+    @Timed
+    public void resendActivationEmail(@Valid @RequestBody ResendActivationVM resendActivationVM,
+            HttpServletRequest request) {
+        String normalizedEmail = resendActivationVM.getEmail().trim().toLowerCase(Locale.ROOT);
+        String clientIp = extractClientIp(request);
+        Instant now = clock.instant();
+
+        pruneExpiredRateLimitsIfNeeded(now);
+
+        // Per-IP rate limit (classroom-NAT friendly) prevents a single caller from flooding
+        // the per-email cooldown map with distinct fake addresses.
+        if (resendIpWindows.size() >= MAX_COOLDOWN_ENTRIES && !resendIpWindows.containsKey(clientIp)) {
+            throw new TooManyRequestsException("Too many resend requests; please try again later");
+        }
+        boolean[] ipAllowed = { false };
+        resendIpWindows.compute(clientIp, (ip, existing) -> {
+            if (existing == null || !now.isBefore(existing.windowStart.plus(RESEND_COOLDOWN))) {
+                ipAllowed[0] = true;
+                return new IpWindow(now, 1);
+            }
+            if (existing.count < MAX_RESENDS_PER_IP_PER_WINDOW) {
+                ipAllowed[0] = true;
+                return new IpWindow(existing.windowStart, existing.count + 1);
+            }
+            return existing;
+        });
+        if (!ipAllowed[0]) {
+            throw new TooManyRequestsException("Too many resend requests; please try again later");
+        }
+
+        if (resendCooldowns.size() >= MAX_COOLDOWN_ENTRIES && !resendCooldowns.containsKey(normalizedEmail)) {
+            throw new TooManyRequestsException("Too many resend requests; please try again later");
+        }
+        boolean[] emailAllowed = { false };
+        resendCooldowns.compute(normalizedEmail, (key, lastSent) -> {
+            if (lastSent == null || !now.isBefore(lastSent.plus(RESEND_COOLDOWN))) {
+                emailAllowed[0] = true;
+                return now;
+            }
+            return lastSent;
+        });
+        if (!emailAllowed[0]) {
+            throw new TooManyRequestsException("Please wait before requesting another activation email");
+        }
+
+        userService.findUnactivatedUserByEmailForActivationResend(normalizedEmail)
+            .ifPresent(mailService::sendActivationEmail);
+    }
+
+    private void pruneExpiredRateLimitsIfNeeded(Instant now) {
+        if (resendCooldowns.size() < COOLDOWN_PRUNE_THRESHOLD && resendIpWindows.size() < COOLDOWN_PRUNE_THRESHOLD) {
+            return;
+        }
+        Instant previousPrune = lastPruneTime.get();
+        if (now.isBefore(previousPrune.plus(PRUNE_INTERVAL))) {
+            return;
+        }
+        if (lastPruneTime.compareAndSet(previousPrune, now)) {
+            Instant cutoff = now.minus(RESEND_COOLDOWN);
+            resendCooldowns.entrySet().removeIf(entry -> !entry.getValue().isAfter(cutoff));
+            resendIpWindows.entrySet().removeIf(entry -> !entry.getValue().windowStart.isAfter(cutoff));
+        }
+    }
+
+    private static String extractClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "unknown";
+        }
+        String remoteAddr = request.getRemoteAddr();
+        String resolved = remoteAddr;
+        if ("127.0.0.1".equals(remoteAddr) || "::1".equals(remoteAddr) || "0:0:0:0:0:0:0:1".equals(remoteAddr)) {
+            String forwardedFor = request.getHeader("X-Forwarded-For");
+            if (StringUtils.isNotBlank(forwardedFor)) {
+                String[] parts = forwardedFor.split(",");
+                if (parts.length > 0) {
+                    String rightmost = parts[parts.length - 1].trim();
+                    if (StringUtils.isNotBlank(rightmost)) {
+                        resolved = rightmost;
+                    }
+                }
+            }
+        }
+        if (StringUtils.isBlank(resolved)) {
+            return "unknown";
+        }
+        return resolved.length() > MAX_IP_LENGTH ? resolved.substring(0, MAX_IP_LENGTH) : resolved;
     }
 
     /**

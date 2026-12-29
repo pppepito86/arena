@@ -7,6 +7,25 @@
                 <strong>Registration saved!</strong> Please check your email for confirmation.
             </div>
 
+            <div *ngIf="success" class="mb-3">
+                <button type="button" class="btn btn-outline-primary" [disabled]="resending" (click)="resendActivation()"
+                        jhiTranslate="register.resend.button">
+                    Resend activation email
+                </button>
+
+                <div class="alert alert-info mt-3" *ngIf="resendSuccess" jhiTranslate="register.resend.messages.success">
+                    If an unactivated account exists for that email, a new activation email has been sent. Please check your inbox and spam folder.
+                </div>
+
+                <div class="alert alert-warning mt-3" *ngIf="resendThrottled" jhiTranslate="register.resend.messages.throttled">
+                    Please wait a minute before requesting another activation email.
+                </div>
+
+                <div class="alert alert-danger mt-3" *ngIf="resendError" jhiTranslate="register.resend.messages.error">
+                    Could not resend activation email. Please try again later.
+                </div>
+            </div>
+
             <div class="alert alert-danger" *ngIf="error" jhiTranslate="register.messages.error.fail">
                 <strong>Registration failed!</strong> Please try again later.
             </div>
@@ -140,8 +159,57 @@
                     </div>
                 </div>
 
-                <button type="submit" [disabled]="registerForm.form.invalid" class="btn btn-primary" jhiTranslate="register.form.button">Register</button>
+                <button type="submit" [disabled]="registerForm.form.invalid || submitting" class="btn btn-primary" jhiTranslate="register.form.button">Register</button>
             </form>
+
+            <div *ngIf="!success" class="mt-3">
+                <a href="javascript:void(0)" (click)="toggleResendForm()" jhiTranslate="register.resend.toggle">
+                    Already registered and didn't receive the activation email?
+                </a>
+
+                <form *ngIf="showResendForm" name="resendForm" role="form" (ngSubmit)="resendActivation(resendEmail)" #resendForm="ngForm" class="mt-2">
+                    <div class="form-group">
+                        <label class="form-control-label" for="resendEmail" jhiTranslate="global.form.email">Email</label>
+                        <input type="email" class="form-control" id="resendEmail" name="resendEmail" #resendEmailInput="ngModel"
+                               placeholder="{{'global.form.email.placeholder' | translate}}"
+                               [(ngModel)]="resendEmail" minlength=5 maxlength=254 email required>
+                        <div *ngIf="resendEmailInput.dirty && resendEmailInput.invalid">
+                            <small class="form-text text-danger" *ngIf="resendEmailInput.errors.required"
+                                   jhiTranslate="global.messages.validate.email.required">
+                                Your email is required.
+                            </small>
+                            <small class="form-text text-danger" *ngIf="resendEmailInput.errors.email"
+                                   jhiTranslate="global.messages.validate.email.invalid">
+                                Your email is invalid.
+                            </small>
+                            <small class="form-text text-danger" *ngIf="resendEmailInput.errors.minlength"
+                                   jhiTranslate="global.messages.validate.email.minlength">
+                                Your email is required to be at least 5 characters.
+                            </small>
+                            <small class="form-text text-danger" *ngIf="resendEmailInput.errors.maxlength"
+                                   jhiTranslate="global.messages.validate.email.maxlength">
+                                Your email cannot be longer than 100 characters.
+                            </small>
+                        </div>
+                    </div>
+                    <button type="submit" [disabled]="resendForm.form.invalid || resending" class="btn btn-outline-primary"
+                            jhiTranslate="register.resend.button">
+                        Resend activation email
+                    </button>
+
+                    <div class="alert alert-info mt-3" *ngIf="resendSuccess" jhiTranslate="register.resend.messages.success">
+                        If an unactivated account exists for that email, a new activation email has been sent. Please check your inbox and spam folder.
+                    </div>
+
+                    <div class="alert alert-warning mt-3" *ngIf="resendThrottled" jhiTranslate="register.resend.messages.throttled">
+                        Please wait a minute before requesting another activation email.
+                    </div>
+
+                    <div class="alert alert-danger mt-3" *ngIf="resendError" jhiTranslate="register.resend.messages.error">
+                        Could not resend activation email. Please try again later.
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>

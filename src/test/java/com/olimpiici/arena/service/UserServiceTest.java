@@ -1,5 +1,6 @@
 package com.olimpiici.arena.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -106,5 +107,81 @@ public class UserServiceTest {
         userService.removeNotActivatedUsers();
 
         verify(userRepository).delete(removable);
+    }
+
+    @Test
+    public void testFindUnactivatedUserByEmailForActivationResend_ReusesExistingKeyWithoutModifyingOrDeleting() {
+        User pending = new User();
+        pending.setId(101L);
+        pending.setLogin("student1");
+        pending.setEmail("student1@example.com");
+        pending.setActivated(false);
+        pending.setActivationKey("existing-key-1234567");
+
+        when(userRepository.findOneByEmailIgnoreCase("student1@example.com")).thenReturn(Optional.of(pending));
+
+        Optional<User> result = userService.findUnactivatedUserByEmailForActivationResend("  student1@example.com ");
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getActivationKey()).isEqualTo("existing-key-1234567");
+        verify(userRepository, never()).delete(any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    public void testFindUnactivatedUserByEmailForActivationResend_IgnoresActivatedAndAdminDeactivatedUsers() {
+        User activated = new User();
+        activated.setId(102L);
+        activated.setEmail("active@example.com");
+        activated.setActivated(true);
+        activated.setActivationKey(null);
+
+        User adminDeactivated = new User();
+        adminDeactivated.setId(103L);
+        adminDeactivated.setEmail("banned@example.com");
+        adminDeactivated.setActivated(false);
+        adminDeactivated.setActivationKey(null);
+
+        when(userRepository.findOneByEmailIgnoreCase("active@example.com")).thenReturn(Optional.of(activated));
+        when(userRepository.findOneByEmailIgnoreCase("banned@example.com")).thenReturn(Optional.of(adminDeactivated));
+        when(userRepository.findOneByEmailIgnoreCase("missing@example.com")).thenReturn(Optional.empty());
+
+        assertThat(userService.findUnactivatedUserByEmailForActivationResend("active@example.com")).isEmpty();
+        assertThat(userService.findUnactivatedUserByEmailForActivationResend("banned@example.com")).isEmpty();
+        assertThat(userService.findUnactivatedUserByEmailForActivationResend("missing@example.com")).isEmpty();
+        assertThat(userService.findUnactivatedUserByEmailForActivationResend(null)).isEmpty();
+        assertThat(userService.findUnactivatedUserByEmailForActivationResend("   ")).isEmpty();
+
+        User blankKeyUser = new User();
+        blankKeyUser.setId(104L);
+        blankKeyUser.setEmail("blankkey@example.com");
+        blankKeyUser.setActivated(false);
+        blankKeyUser.setActivationKey("   ");
+        when(userRepository.findOneByEmailIgnoreCase("blankkey@example.com")).thenReturn(Optional.of(blankKeyUser));
+        assertThat(userService.findUnactivatedUserByEmailForActivationResend("blankkey@example.com")).isEmpty();
+    }
+
+    @Test
+    public void testUpdateUser_ClearsActivationKeyWhenAdminChangesActivationState() {
+        User existing = new User();
+        existing.setId(200L);
+        existing.setLogin("student");
+        existing.setEmail("student@example.com");
+        existing.setActivated(true);
+        existing.setActivationKey("leftover-key-1234567");
+
+        when(userRepository.findById(200L)).thenReturn(Optional.of(existing));
+
+        UserDTO deactivateDto = new UserDTO();
+        deactivateDto.setId(200L);
+        deactivateDto.setLogin("student");
+        deactivateDto.setEmail("student@example.com");
+        deactivateDto.setActivated(false);
+        deactivateDto.setAuthorities(Collections.emptySet());
+
+        userService.updateUser(deactivateDto);
+
+        assertThat(existing.getActivated()).isFalse();
+        assertThat(existing.getActivationKey()).isNull();
     }
 }

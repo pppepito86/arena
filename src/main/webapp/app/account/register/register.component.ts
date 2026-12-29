@@ -1,7 +1,8 @@
-import { Component, OnInit, AfterViewInit, Renderer, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, Renderer, ElementRef } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { JhiLanguageService } from 'ng-jhipster';
+import { Subscription } from 'rxjs';
 
 import { EMAIL_ALREADY_USED_TYPE, LOGIN_ALREADY_USED_TYPE } from 'app/shared';
 import { LoginModalService } from 'app/core';
@@ -11,7 +12,7 @@ import { Register } from './register.service';
     selector: 'jhi-register',
     templateUrl: './register.component.html'
 })
-export class RegisterComponent implements OnInit, AfterViewInit {
+export class RegisterComponent implements OnInit, OnDestroy, AfterViewInit {
     confirmPassword: string;
     doNotMatch: string;
     error: string;
@@ -19,7 +20,15 @@ export class RegisterComponent implements OnInit, AfterViewInit {
     errorUserExists: string;
     registerAccount: any;
     success: boolean;
+    submitting: boolean;
+    resending: boolean;
+    resendSuccess: boolean;
+    resendError: boolean;
+    resendThrottled: boolean;
+    showResendForm: boolean;
+    resendEmail: string;
     modalRef: NgbModalRef;
+    private resendSubscription: Subscription;
 
     constructor(
         private languageService: JhiLanguageService,
@@ -31,7 +40,18 @@ export class RegisterComponent implements OnInit, AfterViewInit {
 
     ngOnInit() {
         this.success = false;
+        this.submitting = false;
+        this.resending = false;
+        this.resendSuccess = false;
+        this.resendError = false;
+        this.resendThrottled = false;
+        this.showResendForm = false;
+        this.resendEmail = '';
         this.registerAccount = {};
+    }
+
+    ngOnDestroy() {
+        this.cancelResend();
     }
 
     ngAfterViewInit() {
@@ -39,6 +59,9 @@ export class RegisterComponent implements OnInit, AfterViewInit {
     }
 
     register() {
+        if (this.submitting) {
+            return;
+        }
         if (this.registerAccount.password !== this.confirmPassword) {
             this.doNotMatch = 'ERROR';
         } else {
@@ -46,16 +69,73 @@ export class RegisterComponent implements OnInit, AfterViewInit {
             this.error = null;
             this.errorUserExists = null;
             this.errorEmailExists = null;
-            this.languageService.getCurrent().then(key => {
-                this.registerAccount.langKey = key;
-                this.registerService.save(this.registerAccount).subscribe(
-                    () => {
-                        this.success = true;
-                    },
-                    response => this.processError(response)
-                );
-            });
+            this.cancelResend();
+            this.resendSuccess = false;
+            this.resendError = false;
+            this.resendThrottled = false;
+            this.submitting = true;
+            this.languageService
+                .getCurrent()
+                .then(key => {
+                    this.registerAccount.langKey = key;
+                    this.registerService.save(this.registerAccount).subscribe(
+                        () => {
+                            this.submitting = false;
+                            this.success = true;
+                        },
+                        response => {
+                            this.submitting = false;
+                            this.processError(response);
+                        }
+                    );
+                })
+                .catch(() => {
+                    this.submitting = false;
+                    this.error = 'ERROR';
+                });
         }
+    }
+
+    resendActivation(email?: string) {
+        const rawEmail = email !== undefined ? email : this.registerAccount.email;
+        const targetEmail = (rawEmail || '').trim();
+        if (!targetEmail || this.resending) {
+            return;
+        }
+        this.resending = true;
+        this.resendSuccess = false;
+        this.resendError = false;
+        this.resendThrottled = false;
+        this.resendSubscription = this.registerService.resendActivation(targetEmail).subscribe(
+            () => {
+                this.resending = false;
+                this.resendSuccess = true;
+            },
+            (response: HttpErrorResponse) => {
+                this.resending = false;
+                if (response.status === 429) {
+                    this.resendThrottled = true;
+                } else {
+                    this.resendError = true;
+                }
+            }
+        );
+    }
+
+    toggleResendForm() {
+        this.cancelResend();
+        this.showResendForm = !this.showResendForm;
+        this.resendSuccess = false;
+        this.resendError = false;
+        this.resendThrottled = false;
+    }
+
+    private cancelResend() {
+        if (this.resendSubscription) {
+            this.resendSubscription.unsubscribe();
+            this.resendSubscription = null;
+        }
+        this.resending = false;
     }
 
     openLogin() {

@@ -11,4 +11,8 @@ export class Register {
     save(account: any): Observable<any> {
         return this.http.post(SERVER_API_URL + 'api/register', account);
     }
+
+    resendActivation(email: string): Observable<any> {
+        return this.http.post(SERVER_API_URL + 'api/register/resend-activation', { email });
+    }
 }

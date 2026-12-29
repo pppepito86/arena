@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.CacheManager;
@@ -87,6 +88,21 @@ public class UserService {
                 log.debug("Activated user: {}", user);
                 return user;
             });
+    }
+
+    /**
+     * Looks up a pending, never-activated user by email so their activation email
+     * can be resent using the existing activation key without deleting or replacing it.
+     * Excludes already-activated accounts and admin-deactivated accounts (whose
+     * activationKey is null).
+     */
+    @Transactional(readOnly = true)
+    public Optional<User> findUnactivatedUserByEmailForActivationResend(String email) {
+        if (StringUtils.isBlank(email)) {
+            return Optional.empty();
+        }
+        return userRepository.findOneByEmailIgnoreCase(email.trim())
+            .filter(user -> !user.getActivated() && StringUtils.isNotBlank(user.getActivationKey()));
     }
 
     public Optional<User> completePasswordReset(String newPassword, String key) {
@@ -240,7 +256,13 @@ public class UserService {
                 user.setLastName(userDTO.getLastName());
                 user.setEmail(userDTO.getEmail().toLowerCase());
                 user.setImageUrl(userDTO.getImageUrl());
+                boolean wasActivated = user.getActivated();
                 user.setActivated(userDTO.isActivated());
+                if (wasActivated != userDTO.isActivated()) {
+                    // Clear any pending activation key when an admin activates or deactivates
+                    // a user, so an admin-deactivated account cannot self-reactivate via resend.
+                    user.setActivationKey(null);
+                }
                 user.setLangKey(userDTO.getLangKey());
                 Set<Authority> managedAuthorities = user.getAuthorities();
                 managedAuthorities.clear();
