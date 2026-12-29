@@ -18,6 +18,12 @@
                     <span *ngIf="problem.version > 0" jhiTranslate="arenaApp.problem.yes">Yes</span>
                     <span *ngIf="!(problem.version > 0)" jhiTranslate="arenaApp.problem.no">No</span>
                 </dd>
+                <ng-container *ngIf="!(problem.version > 0) && problem.disabledReason">
+                    <dt><span jhiTranslate="arenaApp.problem.disabledReason">Reason for disabling</span></dt>
+                    <dd>
+                        <span style="white-space: pre-line">{{problem.disabledReason}}</span>
+                    </dd>
+                </ng-container>
                 <dt><span jhiTranslate="arenaApp.problem.tags">Tags</span></dt>
                 <dd>
                 </dd>

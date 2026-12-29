@@ -3,6 +3,7 @@ export interface IProblem {
     title?: string;
     directory?: string;
     version?: number;
+    disabledReason?: string;
     time?: number;
     memory?: number;
     competitionId?: number;
@@ -17,6 +18,7 @@ export class Problem implements IProblem {
         public version?: number,
         public time?: number,
         public memory?: number,
-        public extension?: string
+        public extension?: string,
+        public disabledReason?: string
     ) {}
 }

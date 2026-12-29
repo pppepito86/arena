@@ -54,6 +54,8 @@ public class ProblemResource {
 
     private static final String ENTITY_NAME = "problem";
 
+    private static final int MAX_DISABLED_REASON_LENGTH = 1000;
+
     @Autowired
     private ApplicationProperties applicationProperties;
 
@@ -90,9 +92,12 @@ public class ProblemResource {
         if (problemDTO.getId() != null) {
             throw new BadRequestAlertException("A new problem cannot already have an ID", ENTITY_NAME, "idexists");
         }
+        normalizeAndValidateDisabledReason(problemDTO, false);
         ProblemDTO result = problemService.save(problemDTO);
         adminAuditService.log("problem.create", AdminAuditService.ENTITY_PROBLEM,
-        		result.getId(), result.getTitle());
+        		result.getId(), result.getTitle(),
+        		AdminAuditService.changes(
+        				AdminAuditService.change("disabledReason", null, result.getDisabledReason())));
         return ResponseEntity.created(new URI("/api/problems/" + result.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(ENTITY_NAME, result.getId().toString()))
             .body(result);
@@ -122,6 +127,7 @@ public class ProblemResource {
         if (problemDTO.getTime() != null && problemDTO.getTime() <= 0) {
             throw new BadRequestAlertException("Time limit must be positive", ENTITY_NAME, "timeinvalid");
         }
+        normalizeAndValidateDisabledReason(problemDTO, true);
 
         ProblemDTO before = findWithLimits(problemId);
 
@@ -250,6 +256,26 @@ public class ProblemResource {
         return ResponseEntity.ok().headers(HeaderUtil.createEntityDeletionAlert(ENTITY_NAME, id.toString())).build();
     }
 
+    private void normalizeAndValidateDisabledReason(ProblemDTO problemDTO, boolean requireWhenDisabled) {
+    	String reason = problemDTO.getDisabledReason();
+    	if (reason != null) {
+    		reason = reason.trim();
+    		if (reason.isEmpty()) {
+    			reason = null;
+    		}
+    	}
+    	if (reason != null && reason.length() > MAX_DISABLED_REASON_LENGTH) {
+    		throw new BadRequestAlertException("Disabled reason is too long", ENTITY_NAME, "disabledreasontoolong");
+    	}
+    	boolean disabled = problemDTO.getVersion() == null || problemDTO.getVersion() <= 0;
+    	if (requireWhenDisabled && disabled && reason == null) {
+    		throw new BadRequestAlertException(
+    				"Disabled reason is required when submissions are disabled",
+    				ENTITY_NAME, "disabledreasonrequired");
+    	}
+    	problemDTO.setDisabledReason(reason);
+    }
+
     /**
      * The problem as it currently is, with the time and memory limits filled in
      * from the problem package.
@@ -281,6 +307,7 @@ public class ProblemResource {
     			AdminAuditService.change("title", before.getTitle(), result.getTitle()),
     			AdminAuditService.change("directory", before.getDirectory(), result.getDirectory()),
     			AdminAuditService.change("version", before.getVersion(), result.getVersion()),
+    			AdminAuditService.change("disabledReason", before.getDisabledReason(), result.getDisabledReason()),
     			AdminAuditService.change("tags", before.getTagsId(), result.getTagsId()),
     			submitted.getTime() == null ? null
     					: AdminAuditService.change("time", before.getTime(), submitted.getTime()),

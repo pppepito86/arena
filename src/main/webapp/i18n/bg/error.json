@@ -8,6 +8,8 @@
             "500": "Сървърна грешка."
         },
         "concurrencyFailure": "Another user modified this data at the same time as you. Your changes were rejected.",
-        "validation": "Validation error on the server."
+        "validation": "Validation error on the server.",
+        "disabledreasonrequired": "Моля, въведете причина, докато изпращането на решения е спряно.",
+        "disabledreasontoolong": "Причината за спиране може да е най-много 1000 символа."
     }
 }

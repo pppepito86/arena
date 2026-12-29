@@ -40,6 +40,9 @@ public class Problem implements Serializable {
     @Column(name = "version")
     private Integer version;
 
+    @Column(name = "disabled_reason", length = 1000)
+    private String disabledReason;
+
     @Column(name = "year")
     private Integer year;
 
@@ -104,6 +107,14 @@ public class Problem implements Serializable {
 
     public void setVersion(Integer version) {
         this.version = version;
+    }
+
+    public String getDisabledReason() {
+        return disabledReason;
+    }
+
+    public void setDisabledReason(String disabledReason) {
+        this.disabledReason = disabledReason;
     }
 
     public TagCollection getTags() {

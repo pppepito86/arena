@@ -28,6 +28,20 @@
                         </label>
                     </div>
                 </div>
+                <div class="form-group" *ngIf="!submissionsEnabled">
+                    <label class="form-control-label" jhiTranslate="arenaApp.problem.disabledReason" for="field_disabled_reason">
+                        Reason for disabling
+                    </label>
+                    <textarea class="form-control" name="disabledReason" id="field_disabled_reason"
+                        rows="3" maxlength="1000" required
+                        [(ngModel)]="problem.disabledReason"></textarea>
+                    <small class="form-text text-muted" jhiTranslate="arenaApp.problem.disabledReasonHint">
+                        This message will be shown to users on the problem page.
+                    </small>
+                    <small class="form-text text-danger" *ngIf="isDisabledReasonMissing()" jhiTranslate="arenaApp.problem.disabledReasonRequired">
+                        Please enter a reason while submissions are disabled.
+                    </small>
+                </div>
                 <div *ngIf="editableLimits">
                     <div class="form-group">
                         <label class="form-control-label" jhiTranslate="arenaApp.problem.memory" for="field_memory">Memory Limit</label> (MB)
@@ -45,7 +59,7 @@
                 <button type="button" id="cancel-save" class="btn btn-secondary"  (click)="previousState()">
                     <fa-icon [icon]="'ban'"></fa-icon>&nbsp;<span jhiTranslate="entity.action.cancel">Cancel</span>
                 </button>
-                <button type="submit" id="save-entity" [disabled]="editForm.form.invalid || isSaving || isUploading" class="btn btn-primary">
+                <button type="submit" id="save-entity" [disabled]="editForm.form.invalid || isDisabledReasonMissing() || isSaving || isUploading" class="btn btn-primary">
                     <fa-icon [icon]="'save'"></fa-icon>&nbsp;<span jhiTranslate="entity.action.save">Save</span>
                 </button>
             </div>

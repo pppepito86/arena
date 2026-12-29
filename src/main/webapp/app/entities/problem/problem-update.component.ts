@@ -104,6 +104,10 @@ export class ProblemUpdateComponent implements OnInit {
         this.problem.version = enabled ? this.initialPositiveVersion : 0;
     }
 
+    isDisabledReasonMissing(): boolean {
+        return !this.submissionsEnabled && !(this.problem && this.problem.disabledReason && this.problem.disabledReason.trim());
+    }
+
     previousState() {
         window.history.back();
     }

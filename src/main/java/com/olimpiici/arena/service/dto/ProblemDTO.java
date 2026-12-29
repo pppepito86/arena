@@ -17,6 +17,8 @@ public class ProblemDTO implements Serializable {
 
     private Integer version;
 
+    private String disabledReason;
+
     private Integer time;
 
     private Integer memory;
@@ -75,6 +77,14 @@ public class ProblemDTO implements Serializable {
 
     public void setVersion(Integer version) {
         this.version = version;
+    }
+
+    public String getDisabledReason() {
+        return disabledReason;
+    }
+
+    public void setDisabledReason(String disabledReason) {
+        this.disabledReason = disabledReason;
     }
 
     public Integer getTime() {
