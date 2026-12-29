@@ -44,10 +44,13 @@
             </ng-container>
 
             <ng-container matColumnDef="version">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header> 
-                    <span jhiTranslate="arenaApp.problem.version">Version</span>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>
+                    <span jhiTranslate="arenaApp.problem.submissionsEnabled">Allow submissions</span>
                 </th>
-                <td mat-cell *matCellDef="let element">{{element.version}} </td>
+                <td mat-cell *matCellDef="let element">
+                    <span *ngIf="element.version > 0" jhiTranslate="arenaApp.problem.yes">Yes</span>
+                    <span *ngIf="!(element.version > 0)" jhiTranslate="arenaApp.problem.no">No</span>
+                </td>
             </ng-container>
             <ng-container matColumnDef="competition">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header> 

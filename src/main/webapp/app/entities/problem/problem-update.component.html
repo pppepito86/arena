@@ -20,9 +20,13 @@
                         [(ngModel)]="problem.directory" />
                 </div>
                 <div class="form-group">
-                    <label class="form-control-label" jhiTranslate="arenaApp.problem.version" for="field_version">Version</label>
-                    <input type="number" class="form-control" name="version" id="field_version"
-                        [(ngModel)]="problem.version" />
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" name="submissionsEnabled" id="field_submissions_enabled"
+                            [ngModel]="submissionsEnabled" (ngModelChange)="onSubmissionsEnabledChange($event)" />
+                        <label class="form-check-label" jhiTranslate="arenaApp.problem.submissionsEnabled" for="field_submissions_enabled">
+                            Allow submissions
+                        </label>
+                    </div>
                 </div>
                 <div *ngIf="editableLimits">
                     <div class="form-group">

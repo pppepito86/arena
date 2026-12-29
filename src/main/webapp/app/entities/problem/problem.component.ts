@@ -147,7 +147,12 @@ export class ProblemComponent implements OnInit, OnDestroy {
                         return false;
                     }
                 } else if (key.startsWith('v') || key.startsWith('в')) {
-                    if (problem.version !== val) {
+                    const enabled = problem.version > 0;
+                    if (
+                        (val === '0' && enabled) ||
+                        (val === '1' && !enabled) ||
+                        (val !== '0' && val !== '1' && String(problem.version) !== val)
+                    ) {
                         return false;
                     }
                 }

@@ -24,6 +24,7 @@ export interface IProblemHistoryEntry {
 })
 export class ProblemUpdateComponent implements OnInit {
     problem: IProblem;
+    submissionsEnabled = false;
     isSaving: boolean;
     isUploading = false;
     fileUploadStatus: string;
@@ -32,6 +33,7 @@ export class ProblemUpdateComponent implements OnInit {
     history: IProblemHistoryEntry[] = [];
     historyLoaded = false;
     statementCacheBuster = Date.now();
+    private initialPositiveVersion = 1;
     private packageInfoRequestSeq = 0;
     private historyRequestSeq = 0;
 
@@ -47,6 +49,12 @@ export class ProblemUpdateComponent implements OnInit {
         this.isSaving = false;
         this.activatedRoute.data.subscribe(({ problem }) => {
             this.problem = problem;
+            const version = this.problem && this.problem.version;
+            this.submissionsEnabled = version > 0;
+            this.initialPositiveVersion = version > 0 ? version : 1;
+            if (this.problem && this.problem.id === undefined && this.problem.version === undefined) {
+                this.problem.version = 0;
+            }
             this.history = [];
             this.historyLoaded = false;
             this.historyRequestSeq++;
@@ -89,6 +97,11 @@ export class ProblemUpdateComponent implements OnInit {
                 }
             }
         );
+    }
+
+    onSubmissionsEnabledChange(enabled: boolean) {
+        this.submissionsEnabled = enabled;
+        this.problem.version = enabled ? this.initialPositiveVersion : 0;
     }
 
     previousState() {

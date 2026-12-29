@@ -172,7 +172,7 @@
                 За да изпратиш решeние на задачата, трябва да влезеш или да се регистрираш.
             </div>
 
-            <div *ngIf="problem.version == 0"
+            <div *ngIf="!(problem.version > 0)"
                  class="alert alert-warning"
                  jhiTranslate="arenaApp.problem.bad_problem_warning">
 

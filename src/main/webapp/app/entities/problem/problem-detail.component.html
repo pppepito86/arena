@@ -13,9 +13,10 @@
                 <dd>
                     <span>{{problem.directory}}</span>
                 </dd>
-                <dt><span jhiTranslate="arenaApp.problem.version">Version</span></dt>
+                <dt><span jhiTranslate="arenaApp.problem.submissionsEnabled">Allow submissions</span></dt>
                 <dd>
-                    <span>{{problem.version}}</span>
+                    <span *ngIf="problem.version > 0" jhiTranslate="arenaApp.problem.yes">Yes</span>
+                    <span *ngIf="!(problem.version > 0)" jhiTranslate="arenaApp.problem.no">No</span>
                 </dd>
                 <dt><span jhiTranslate="arenaApp.problem.tags">Tags</span></dt>
                 <dd>
