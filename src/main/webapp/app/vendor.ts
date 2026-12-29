@@ -45,7 +45,10 @@ import {
     faDownload,
     faFile,
     faEdit,
-    faClipboardList
+    faClipboardList,
+    faPlay,
+    faStopwatch,
+    faHistory
 } from '@fortawesome/free-solid-svg-icons';
 
 // Adds the SVG icon to the library so you can use it in your page
@@ -89,5 +92,8 @@ library.add(faDownload);
 library.add(faFile);
 library.add(faEdit);
 library.add(faClipboardList);
+library.add(faPlay);
+library.add(faStopwatch);
+library.add(faHistory);
 
 // jhipster-needle-add-element-to-vendor - JHipster will add new menu items here
