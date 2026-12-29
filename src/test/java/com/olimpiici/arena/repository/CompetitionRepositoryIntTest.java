@@ -485,4 +485,52 @@ public class CompetitionRepositoryIntTest {
         assertThat(((Number) standings.get(1)[0]).longValue()).isEqualTo(21L);
         assertThat(((Number) standings.get(1)[4]).intValue()).isEqualTo(-500);
     }
+
+    @Test
+    public void testFindProblemRouteIds_ReturnsScalarRouteRowsAndCanonicalId() {
+        Competition comp1 = competitionRepository.findAll().get(0);
+        Competition comp2 = new Competition();
+        comp2.setLabel("Comp 2");
+        competitionRepository.saveAndFlush(comp2);
+
+        Problem pWithCanonical = new Problem();
+        pWithCanonical.setTitle("Canonical Problem");
+        problemRepository.saveAndFlush(pWithCanonical);
+
+        CompetitionProblem cpFirst = new CompetitionProblem();
+        cpFirst.setCompetition(comp1);
+        cpFirst.setProblem(pWithCanonical);
+        competitionProblemRepository.saveAndFlush(cpFirst);
+
+        CompetitionProblem cpSecond = new CompetitionProblem();
+        cpSecond.setCompetition(comp2);
+        cpSecond.setProblem(pWithCanonical);
+        competitionProblemRepository.saveAndFlush(cpSecond);
+
+        pWithCanonical.setCanonicalCompetitionProblem(cpSecond);
+        problemRepository.saveAndFlush(pWithCanonical);
+
+        Problem pNoCanonical = new Problem();
+        pNoCanonical.setTitle("Fresh Problem");
+        problemRepository.saveAndFlush(pNoCanonical);
+
+        CompetitionProblem cpFresh = new CompetitionProblem();
+        cpFresh.setCompetition(comp1);
+        cpFresh.setProblem(pNoCanonical);
+        competitionProblemRepository.saveAndFlush(cpFresh);
+
+        // Orphan CP with null competition must be excluded.
+        CompetitionProblem cpOrphan = new CompetitionProblem();
+        cpOrphan.setCompetition(null);
+        cpOrphan.setProblem(pNoCanonical);
+        competitionProblemRepository.saveAndFlush(cpOrphan);
+
+        List<Object[]> rows = competitionProblemRepository.findProblemRouteIds(
+            Arrays.asList(pWithCanonical.getId(), pNoCanonical.getId()));
+
+        assertThat(rows).hasSize(3);
+        assertThat(rows.get(0)).containsExactly(pWithCanonical.getId(), comp1.getId(), cpFirst.getId(), cpSecond.getId());
+        assertThat(rows.get(1)).containsExactly(pWithCanonical.getId(), comp2.getId(), cpSecond.getId(), cpSecond.getId());
+        assertThat(rows.get(2)).containsExactly(pNoCanonical.getId(), comp1.getId(), cpFresh.getId(), null);
+    }
 }

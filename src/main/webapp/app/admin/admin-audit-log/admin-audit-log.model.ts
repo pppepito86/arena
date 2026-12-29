@@ -21,6 +21,8 @@ export class AdminAuditLog {
         public entityId?: number,
         public entityLabel?: string,
         public details?: string,
-        public performedDate?: string
+        public performedDate?: string,
+        public competitionId?: number,
+        public competitionProblemId?: number
     ) {}
 }

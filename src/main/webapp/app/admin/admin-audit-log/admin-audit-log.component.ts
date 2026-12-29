@@ -157,6 +157,9 @@ export class AdminAuditLogComponent implements OnInit, OnDestroy {
             return null;
         }
         if (entry.entityType === 'problem') {
+            if (entry.competitionId && entry.competitionProblemId) {
+                return ['/catalog', entry.competitionId, 'problem', entry.competitionProblemId];
+            }
             return ['/problem', entry.entityId, 'view'];
         }
         if (entry.entityType === 'user' && entry.entityLabel) {
