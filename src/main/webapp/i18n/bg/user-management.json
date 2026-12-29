@@ -25,6 +25,8 @@
         "createdBy": "Създаден от",
         "createdDate": "Създаден на",
         "lastModifiedBy": "Редактиран от",
-        "lastModifiedDate": "Редактиран на"
+        "lastModifiedDate": "Редактиран на",
+        "submissions": "Решения",
+        "noSubmissions": "Все още няма решения."
     }
 }

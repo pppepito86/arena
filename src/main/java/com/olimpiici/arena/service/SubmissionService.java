@@ -228,10 +228,11 @@ public class SubmissionService {
 	 * @param pageable the pagination information
 	 * @return the list of entities
 	 */
-	public Page<SubmissionDTO> findByUser(User user, Pageable pageable) {
-		return submissionRepository.findByUser(user, pageable)
-				.map(submissionMapper::toDto);
-	}
+    @Transactional(readOnly = true)
+    public Page<SubmissionDTO> findByUser(User user, Pageable pageable) {
+        return submissionRepository.findByUser(user, pageable)
+                .map(submissionMapper::toDto);
+    }
 
     @Transactional(readOnly = true)
     public Optional<SubmissionDTO> findOneMetadata(Long id) {

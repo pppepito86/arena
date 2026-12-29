@@ -17,6 +17,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -242,5 +246,31 @@ public class SubmissionResourceTest {
         ResponseEntity<SubmissionDTO> response = resource.getSubmission(999L, "");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    public void testGetSubmissionsByUserRequiresAdminRoleAndReturnsPagedResults() throws Exception {
+        Method method = SubmissionResource.class.getMethod("getSubmissionsByUser", Long.class, Pageable.class);
+        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
+        assertThat(preAuthorize).isNotNull();
+        assertThat(preAuthorize.value()).contains(AuthoritiesConstants.ADMIN);
+
+        Pageable pageable = PageRequest.of(0, 20);
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThat(resource.getSubmissionsByUser(999L, pageable).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        User target = new User();
+        target.setId(42L);
+        target.setLogin("student");
+        when(userRepository.findById(42L)).thenReturn(Optional.of(target));
+        SubmissionDTO dto = submission(101L, 42L, 100, "k");
+        Page<SubmissionDTO> page = new PageImpl<>(Collections.singletonList(dto), pageable, 25);
+        when(submissionService.findByUser(target, pageable)).thenReturn(page);
+
+        ResponseEntity<List<SubmissionDTO>> response = resource.getSubmissionsByUser(42L, pageable);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getFirst("X-Total-Count")).isEqualTo("25");
+        assertThat(response.getBody()).containsExactly(dto);
     }
 }

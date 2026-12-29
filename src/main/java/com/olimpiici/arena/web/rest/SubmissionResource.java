@@ -155,6 +155,21 @@ public class SubmissionResource {
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
 
+    @GetMapping("/submissions/user/{userId}")
+    @Timed
+    @PreAuthorize("hasRole(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<List<SubmissionDTO>> getSubmissionsByUser(
+            @PathVariable Long userId, Pageable pageable) {
+        log.debug("REST request to get a page of Submissions for user : {}", userId);
+        Optional<User> user = userRepository.findById(userId);
+        if (!user.isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+        Page<SubmissionDTO> page = submissionService.findByUser(user.get(), pageable);
+        HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(page, "/api/submissions/user/" + userId);
+        return ResponseEntity.ok().headers(headers).body(page.getContent());
+    }
+
     /**
      * GET  /submissions/:id : get the "id" submission.
      *
