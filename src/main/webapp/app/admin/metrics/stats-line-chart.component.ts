@@ -72,7 +72,6 @@ export class StatsLineChartComponent implements OnChanges {
 
     readonly gradientId: string;
 
-    viewMode: 'chart' | 'table' = 'chart';
     points: IChartPoint[] = [];
     yTicks: IYAxisTick[] = [];
     xTicks: IXAxisTick[] = [];
@@ -142,11 +141,6 @@ export class StatsLineChartComponent implements OnChanges {
     }
 
     clearHover() {
-        this.hoveredIndex = null;
-    }
-
-    setViewMode(mode: 'chart' | 'table') {
-        this.viewMode = mode;
         this.hoveredIndex = null;
     }
 
