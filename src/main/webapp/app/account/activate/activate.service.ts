@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { SERVER_API_URL } from 'app/app.constants';
@@ -8,9 +8,7 @@ import { SERVER_API_URL } from 'app/app.constants';
 export class ActivateService {
     constructor(private http: HttpClient) {}
 
-    get(key: string): Observable<any> {
-        return this.http.get(SERVER_API_URL + 'api/activate', {
-            params: new HttpParams().set('key', key)
-        });
+    activate(key: string): Observable<any> {
+        return this.http.post(SERVER_API_URL + 'api/activate', { key });
     }
 }

@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,6 +39,7 @@ import com.olimpiici.arena.web.rest.errors.InvalidActivationKeyException;
 import com.olimpiici.arena.web.rest.errors.InvalidPasswordException;
 import com.olimpiici.arena.web.rest.errors.LoginAlreadyUsedException;
 import com.olimpiici.arena.web.rest.errors.TooManyRequestsException;
+import com.olimpiici.arena.web.rest.vm.ActivationKeyVM;
 import com.olimpiici.arena.web.rest.vm.KeyAndPasswordVM;
 import com.olimpiici.arena.web.rest.vm.ManagedUserVM;
 import com.olimpiici.arena.web.rest.vm.ResendActivationVM;
@@ -212,15 +212,15 @@ public class AccountResource {
     }
 
     /**
-     * GET  /activate : activate the registered user.
+     * POST  /activate : activate the registered user.
      *
-     * @param key the activation key
+     * @param activationKeyVM the activation key payload
      * @throws InvalidActivationKeyException 400 (Bad Request) if no user was found for the activation key
      */
-    @GetMapping("/activate")
+    @PostMapping("/activate")
     @Timed
-    public void activateAccount(@RequestParam(value = "key") String key) {
-        Optional<User> user = userService.activateRegistration(key);
+    public void activateAccount(@Valid @RequestBody ActivationKeyVM activationKeyVM) {
+        Optional<User> user = userService.activateRegistration(activationKeyVM.getKey().trim());
         if (!user.isPresent()) {
             throw new InvalidActivationKeyException();
         }

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +34,7 @@ import com.olimpiici.arena.service.UserService;
 import com.olimpiici.arena.web.rest.errors.ExceptionTranslator;
 import com.olimpiici.arena.web.rest.errors.InvalidActivationKeyException;
 import com.olimpiici.arena.web.rest.errors.TooManyRequestsException;
+import com.olimpiici.arena.web.rest.vm.ActivationKeyVM;
 import com.olimpiici.arena.web.rest.vm.ResendActivationVM;
 
 public class AccountResourceTest {
@@ -80,9 +82,50 @@ public class AccountResourceTest {
     public void testActivateAccount_UnknownKeyThrowsBadRequest() {
         when(userService.activateRegistration("unknown-key")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> accountResource.activateAccount("unknown-key"))
+        assertThatThrownBy(() -> accountResource.activateAccount(new ActivationKeyVM("unknown-key")))
             .isInstanceOf(InvalidActivationKeyException.class)
             .hasFieldOrPropertyWithValue("status", Status.BAD_REQUEST);
+    }
+
+    @Test
+    public void testActivateAccount_RejectsGetAndAcceptsPost() throws Exception {
+        User activated = new User();
+        activated.setLogin("student1");
+        activated.setActivated(true);
+        when(userService.activateRegistration("valid-key-1234567890")).thenReturn(Optional.of(activated));
+
+        // Link prefetchers issuing GET must not activate the account.
+        mockMvc.perform(get("/api/activate").param("key", "valid-key-1234567890"))
+            .andExpect(status().isMethodNotAllowed());
+        verify(userService, never()).activateRegistration(any());
+
+        // Blank, whitespace-only, or oversized keys are rejected with 400 Bad Request.
+        mockMvc.perform(post("/api/activate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"\"}"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/activate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"   \"}"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/activate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"123456789012345678901\"}"))
+            .andExpect(status().isBadRequest());
+
+        // Unknown key returns 400 Bad Request via ExceptionTranslator.
+        when(userService.activateRegistration("unknown-key")).thenReturn(Optional.empty());
+        mockMvc.perform(post("/api/activate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"unknown-key\"}"))
+            .andExpect(status().isBadRequest());
+
+        // Explicit POST with valid key activates the account.
+        mockMvc.perform(post("/api/activate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"valid-key-1234567890\"}"))
+            .andExpect(status().isOk());
+        verify(userService, times(1)).activateRegistration("valid-key-1234567890");
     }
 
     @Test

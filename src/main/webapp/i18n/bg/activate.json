@@ -1,9 +1,14 @@
 {
     "activate": {
-        "title": "Activation",
+        "title": "Активиране",
+        "form": {
+            "info": "Натиснете бутона по-долу, за да активирате своя профил.",
+            "button": "Активирай профила"
+        },
         "messages": {
-            "success": "<strong>Your user account has been activated.</strong> Please ",
-            "error": "<strong>Your user could not be activated.</strong> Please use the registration form to sign up."
+            "success": "<strong>Вашият профил беше активиран.</strong> Моля, ",
+            "error": "<strong>Вашият профил не можа да бъде активиран.</strong> Моля, използвайте формата за регистрация.",
+            "transientError": "<strong>Няма връзка със сървъра.</strong> Моля, опитайте да натиснете бутона отново."
         }
     }
 }

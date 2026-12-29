@@ -1,9 +1,14 @@
 {
     "activate": {
         "title": "Activation",
+        "form": {
+            "info": "Click the button below to activate your account.",
+            "button": "Activate account"
+        },
         "messages": {
             "success": "<strong>Your user account has been activated.</strong> Please ",
-            "error": "<strong>Your user could not be activated.</strong> Please use the registration form to sign up."
+            "error": "<strong>Your user could not be activated.</strong> Please use the registration form to sign up.",
+            "transientError": "<strong>Could not reach the server.</strong> Please try clicking the button again."
         }
     }
 }

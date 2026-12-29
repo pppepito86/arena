@@ -68,7 +68,7 @@
             "info": {
                 "authenticated": {
                     "prefix": "If you want to ",
-                    "link": "sign in",
+                    "link": "влезте в профила си",
                     "suffix": ", you can try the default accounts:<br/>- Administrator (login=\"admin\" and password=\"admin\") <br/>- User (login=\"user\" and password=\"user\")."
                 },
                 "register": {
