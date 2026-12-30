@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { AccountService } from 'app/core';
@@ -23,6 +24,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
     submission: ISubmission;
     refreshIntervalMs = 2000;
     refreshInterval: any;
+    private pollSub: Subscription;
     confettiFired = false;
     destroyed = false;
     cancelConfetti?: () => void;
@@ -102,10 +104,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
 
     ngOnDestroy() {
         this.destroyed = true;
-        if (this.refreshInterval) {
-            clearInterval(this.refreshInterval);
-            this.refreshInterval = null;
-        }
+        this.stopPolling();
         if (this.cancelConfetti) {
             this.cancelConfetti();
             this.cancelConfetti = null;
@@ -117,6 +116,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
             return;
         }
         this.isRejudging = true;
+        this.stopPolling();
         this.submissionService.rejudge(this.submissionId).subscribe(
             () => {
                 if (this.destroyed) {
@@ -124,11 +124,6 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
                 }
                 this.isRejudging = false;
                 this.submission.verdict = 'waiting';
-                this.submission.points = null;
-                this.submission.timeInMillis = null;
-                this.submissionDetails = null;
-                this.testDetails = [];
-                this.hasReason = false;
                 this.startPolling();
             },
             () => {
@@ -137,29 +132,48 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
         );
     }
 
-    private startPolling() {
+    private stopPolling() {
         if (this.refreshInterval) {
-            clearInterval(this.refreshInterval);
+            clearTimeout(this.refreshInterval);
+            this.refreshInterval = null;
         }
-        this.refreshInterval = setInterval(() => {
-            this.submissionService.find(this.submissionId, this.securityKey).subscribe(refreshRes => {
-                if (this.destroyed) {
-                    return;
-                }
-                this.submission = refreshRes.body;
-                this.submissionDetails = refreshRes.body.details ? JSON.parse(refreshRes.body.details) : null;
-                this.testDetails = [];
-                this.hasReason = false;
-                this.parseTestDetails();
-                if (this.isJudged(this.submission)) {
-                    clearInterval(this.refreshInterval);
-                    this.refreshInterval = null;
-                    if (this.submission.points === 100 && !this.confettiFired) {
-                        this.confettiFired = true;
-                        this.cancelConfetti = launchConfetti();
+        if (this.pollSub) {
+            this.pollSub.unsubscribe();
+            this.pollSub = null;
+        }
+    }
+
+    private startPolling() {
+        this.stopPolling();
+        this.refreshInterval = setTimeout(() => {
+            this.refreshInterval = null;
+            this.pollSub = this.submissionService.find(this.submissionId, this.securityKey).subscribe(
+                refreshRes => {
+                    if (this.destroyed) {
+                        return;
                     }
+                    this.submission = refreshRes.body;
+                    try {
+                        this.submissionDetails = refreshRes.body.details ? JSON.parse(refreshRes.body.details) : null;
+                    } catch {
+                        this.submissionDetails = null;
+                    }
+                    this.testDetails = [];
+                    this.hasReason = false;
+                    this.parseTestDetails();
+                    if (this.isJudged(this.submission)) {
+                        if (this.submission.points === 100 && !this.confettiFired) {
+                            this.confettiFired = true;
+                            this.cancelConfetti = launchConfetti();
+                        }
+                    } else {
+                        this.startPolling();
+                    }
+                },
+                () => {
+                    this.stopPolling();
                 }
-            });
+            );
         }, this.refreshIntervalMs);
     }
 
