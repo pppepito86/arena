@@ -273,4 +273,25 @@ public class SubmissionResourceTest {
         assertThat(response.getHeaders().getFirst("X-Total-Count")).isEqualTo("25");
         assertThat(response.getBody()).containsExactly(dto);
     }
+
+    @Test
+    public void testGetSubmissionClearsUserLoginForNonAdminOnly() {
+        authenticateAs("bob", 20L, AuthoritiesConstants.USER);
+        SubmissionDTO shared = submission(1L, 10L, 100, "secret");
+        shared.setUserLogin("alice@example.com");
+        when(submissionService.findOne(1L)).thenReturn(Optional.of(shared));
+
+        ResponseEntity<SubmissionDTO> nonAdminRes = resource.getSubmission(1L, "secret");
+        assertThat(nonAdminRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(nonAdminRes.getBody().getUserLogin()).isNull();
+
+        authenticateAs("admin", 1L, AuthoritiesConstants.ADMIN);
+        SubmissionDTO forAdmin = submission(2L, 10L, 100, "secret");
+        forAdmin.setUserLogin("alice@example.com");
+        when(submissionService.findOne(2L)).thenReturn(Optional.of(forAdmin));
+
+        ResponseEntity<SubmissionDTO> adminRes = resource.getSubmission(2L, "");
+        assertThat(adminRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(adminRes.getBody().getUserLogin()).isEqualTo("alice@example.com");
+    }
 }

@@ -188,9 +188,15 @@ public class SubmissionResource {
         }
 
         if (canViewSubmission(submissionDTO.get(), securityKey)) {
-        	return ResponseUtil.wrapOrNotFound(submissionDTO);
+            if (!SecurityUtils.isCurrentUserInRole(AuthoritiesConstants.ADMIN)) {
+                // Shared securityKey links allow non-admins to view another user's submission.
+                // Clear userLogin because some users use their email address as their login,
+                // and only admins need userLogin (for linking to /admin/user-management).
+                submissionDTO.get().setUserLogin(null);
+            }
+            return ResponseUtil.wrapOrNotFound(submissionDTO);
         } else {
-        	return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
     }
 
