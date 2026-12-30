@@ -39,6 +39,8 @@ public class SubmissionDTO implements Serializable {
 
     private String userLastName;
 
+    private String userLogin;
+
     private String problemName;
 
     private String competitionName;
@@ -61,6 +63,14 @@ public class SubmissionDTO implements Serializable {
 
 	public void setUserLastName(String userLastName) {
 		this.userLastName = userLastName;
+	}
+
+	public String getUserLogin() {
+		return userLogin;
+	}
+
+	public void setUserLogin(String userLogin) {
+		this.userLogin = userLogin;
 	}
 
 	public String getProblemName() {

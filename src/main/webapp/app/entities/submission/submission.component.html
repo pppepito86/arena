@@ -24,7 +24,13 @@
                 <td data-testid="submission-cell-id"><a [routerLink]="['/submission', submission.id, 'view' ]"
                        [queryParams]="{securityKey: submission.securityKey}">{{submission.id}}</a></td>
                 <td>{{submission.problemName}}</td>
-                <td>{{submission.userFirstName}} {{submission.userLastName}}</td>
+                <td>
+                    <a *ngIf="isAdmin && submission.userLogin; else plainUser"
+                       [routerLink]="['/admin/user-management', submission.userLogin, 'view']">
+                        {{submission.userFirstName}} {{submission.userLastName}}<ng-container *ngIf="!submission.userFirstName && !submission.userLastName">{{submission.userLogin}}</ng-container>
+                    </a>
+                    <ng-template #plainUser>{{submission.userFirstName}} {{submission.userLastName}}</ng-template>
+                </td>
                 <td>{{submission.uploadDate | date:'dd MMM y HH:mm'}}</td>
                 <td>
                     <span *ngIf="submission.timeInMillis && submission.timeInMillis < 0">

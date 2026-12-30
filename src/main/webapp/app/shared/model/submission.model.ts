@@ -16,6 +16,7 @@ export interface ISubmission {
     code?: string;
     userFirstName?: string;
     userLastName?: string;
+    userLogin?: string;
     problemName?: string;
     competitionName?: string;
     competitionId?: number;
@@ -42,6 +43,7 @@ export class Submission implements ISubmission {
         public problemName?: string,
         public competitionName?: string,
         public competitionId?: number,
-        public isZip?: boolean
+        public isZip?: boolean,
+        public userLogin?: string
     ) {}
 }

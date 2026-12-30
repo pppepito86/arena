@@ -16,6 +16,7 @@ import { SubmissionService } from './submission.service';
 })
 export class SubmissionComponent implements OnInit, OnDestroy {
     currentAccount: any;
+    isAdmin = false;
     submissions: ISubmission[];
     error: any;
     success: any;
@@ -143,6 +144,7 @@ export class SubmissionComponent implements OnInit, OnDestroy {
         this.loadAll();
         this.accountService.identity().then(account => {
             this.currentAccount = account;
+            this.isAdmin = this.accountService.hasAnyAuthority(['ROLE_ADMIN']);
         });
         this.registerChangeInSubmissions();
     }

@@ -17,6 +17,7 @@ public interface SubmissionMapper extends EntityMapper<SubmissionDTO, Submission
     @Mapping(source = "competitionProblem.competition.id", target = "competitionId")
     @Mapping(source = "user.firstName", target = "userFirstName")
     @Mapping(source = "user.lastName", target = "userLastName")
+    @Mapping(source = "user.login", target = "userLogin")
     @Mapping(source = "competitionProblem.problem.title", target = "problemName")
     SubmissionDTO toDto(Submission submission);
 
