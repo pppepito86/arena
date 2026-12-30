@@ -38,6 +38,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
     tagStatus = 0;
     tagStatusTimeout;
     hasReason = false;
+    isRejudging = false;
     Math = Math; // Make the Math library visible in html
 
     constructor(
@@ -75,26 +76,7 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
                 this.isZip = res.body.isZip;
 
                 if (!this.isJudged(this.submission)) {
-                    this.refreshInterval = setInterval(() => {
-                        this.submissionService.find(this.submissionId, this.securityKey).subscribe(refreshRes => {
-                            if (this.destroyed) {
-                                return;
-                            }
-                            this.submission = refreshRes.body;
-                            if (refreshRes.body.details) {
-                                this.submissionDetails = JSON.parse(refreshRes.body.details);
-                            }
-                            this.parseTestDetails();
-                            if (this.isJudged(this.submission)) {
-                                clearInterval(this.refreshInterval);
-                                this.refreshInterval = null;
-                                if (this.submission.points === 100 && !this.confettiFired) {
-                                    this.confettiFired = true;
-                                    this.cancelConfetti = launchConfetti();
-                                }
-                            }
-                        });
-                    }, this.refreshIntervalMs);
+                    this.startPolling();
                 }
             },
             (res: HttpErrorResponse) => {
@@ -128,6 +110,57 @@ export class SubmissionDetailComponent implements OnInit, OnDestroy {
             this.cancelConfetti();
             this.cancelConfetti = null;
         }
+    }
+
+    rejudge() {
+        if (this.isRejudging || !this.submissionId) {
+            return;
+        }
+        this.isRejudging = true;
+        this.submissionService.rejudge(this.submissionId).subscribe(
+            () => {
+                if (this.destroyed) {
+                    return;
+                }
+                this.isRejudging = false;
+                this.submission.verdict = 'waiting';
+                this.submission.points = null;
+                this.submission.timeInMillis = null;
+                this.submissionDetails = null;
+                this.testDetails = [];
+                this.hasReason = false;
+                this.startPolling();
+            },
+            () => {
+                this.isRejudging = false;
+            }
+        );
+    }
+
+    private startPolling() {
+        if (this.refreshInterval) {
+            clearInterval(this.refreshInterval);
+        }
+        this.refreshInterval = setInterval(() => {
+            this.submissionService.find(this.submissionId, this.securityKey).subscribe(refreshRes => {
+                if (this.destroyed) {
+                    return;
+                }
+                this.submission = refreshRes.body;
+                this.submissionDetails = refreshRes.body.details ? JSON.parse(refreshRes.body.details) : null;
+                this.testDetails = [];
+                this.hasReason = false;
+                this.parseTestDetails();
+                if (this.isJudged(this.submission)) {
+                    clearInterval(this.refreshInterval);
+                    this.refreshInterval = null;
+                    if (this.submission.points === 100 && !this.confettiFired) {
+                        this.confettiFired = true;
+                        this.cancelConfetti = launchConfetti();
+                    }
+                }
+            });
+        }, this.refreshIntervalMs);
     }
 
     downloadZip() {

@@ -1,7 +1,17 @@
 <div class="row justify-content-center">
     <div class="col-8">
         <div *ngIf="submission != null">
-            <h2><span jhiTranslate="arenaApp.submission.detail.title">Submission</span></h2>
+            <h2 class="clearfix">
+                <span jhiTranslate="arenaApp.submission.detail.title">Submission</span>
+                <button *jhiHasAnyAuthority="'ROLE_ADMIN'"
+                        type="button"
+                        class="btn btn-info float-right"
+                        data-testid="rejudge-submission-btn"
+                        [disabled]="isRejudging"
+                        (click)="rejudge()">
+                    <fa-icon [icon]="'sync'"></fa-icon>&nbsp;<span jhiTranslate="entity.action.rejudge">Rejudge</span>
+                </button>
+            </h2>
             <hr>
             <jhi-alert-error></jhi-alert-error>
 
